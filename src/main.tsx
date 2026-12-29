@@ -5,20 +5,21 @@ import { createRoot } from 'react-dom/client';
 import { api, ApiError, say, type Issue, type Lib, type Look, type Summary } from './api.ts';
 import { Claude } from './Claude.tsx';
 import { Guide } from './Guide.tsx';
-import { Detail, Issues, Today } from './Issues.tsx';
+import { Detail, Library as Shelf, Today } from './Issues.tsx';
 import { Customise, Magazines, Templates } from './Magazines.tsx';
 import { Btn, fontFor, go, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
 import { Editor, Plan } from './Plan.tsx';
 import { Pic } from './pics.tsx';
 import { Reader } from './Reader.tsx';
 import { HowItWorks, Setup } from './Setup.tsx';
+import { Studio, Style } from './Studio.tsx';
 
 function useHash() {
   const [h, set] = useState(location.hash.slice(1));
   useEffect(() => { const f = () => set(location.hash.slice(1)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   return h.split('/');
 }
-const NAV = [['today', 'Today'], ['issues', 'Issues'], ['plan', 'Plan'], ['magazines', 'Magazines']] as const;
+const NAV = [['today', 'Today'], ['library', 'Library'], ['studio', 'Studio']] as const;
 const Nav = ({ at }: { at: string }) => <nav className="nav">{NAV.map(([v, t]) => <button key={v} aria-current={at === v ? 'page' : undefined} onClick={() => go(v)}>{t}</button>)}</nav>;
 
 function SignIn({ onDone }: { onDone: (name: string) => void }) {
@@ -44,11 +45,11 @@ function SignIn({ onDone }: { onDone: (name: string) => void }) {
 function Reading({ x, lesson, onRead }: { x: Summary; lesson: number; onRead: (id: string, lessons: number[]) => void }) {
   const { lib, mag, act } = useLib(), [open, setOpen] = useState<Issue>(), [err, setErr] = useState(''), m = mag(x.magazine);
   useEffect(() => { let on = true; api<Issue>('GET', `/issues/${x.id}`).then(d => { if (on) setOpen(d); }, e => { if (on) setErr(say(e)); }); return () => { on = false; }; }, [x.id]);
-  const close = useCallback(() => go(`issue/${x.id}`), [x.id]), read = useCallback((l: number[]) => onRead(x.id, l), [x.id, onRead]);
+  const close = useCallback(() => go('today'), []), read = useCallback((l: number[]) => onRead(x.id, l), [x.id, onRead]);
   const next = lib.issues.find(i => i.id !== x.id && !i.draft && !isRead(i)), look = lookOf(x, m);
   if (!open) return <div className="reader">{err && <div className="view"><p role="alert">{err}</p><Btn onClick={close}>Back</Btn></div>}</div>;
   return <Reader x={open} look={look} name={m.name} start={lesson} onRead={read} onClose={close}
-    end={{ next: next && { x: next, m: mag(next.magazine) }, feel: x.feel, feedback: x.feedback, onFeedback: (feel, text) => act('PUT', `/issues/${x.id}/feedback`, { feel, text }) }}
+    end={{ next: next && { x: next, m: mag(next.magazine) }, feel: x.feel, feedback: x.feedback, saved: x.saved, onSave: () => act('PUT', `/issues/${x.id}/saved`, { saved: !x.saved }), onFeedback: (feel, text) => act('PUT', `/issues/${x.id}/feedback`, { feel, text }) }}
     settings={{
       onLook: (l: Look) => act('PUT', `/issues/${x.id}/look`, { ...x.look, ...l }),
       onWhole: () => act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...m.settings, template: look.template, turn: look.turn, textSize: look.textSize, font: look.template === m.settings.template ? m.settings.font : fontFor(look.template) } }),
@@ -72,13 +73,13 @@ function Library({ username, onSignOut }: { username: string; onSignOut: () => v
   if (!lib || !ctx) return <><div className="view"><p className="meta">Opening your library</p></div>{toast}</>;
 
   const issue = lib.issues.find(x => x.id === a), row = lib.plans.find(p => p.id === a), m = a === 'newest' ? lib.magazines.at(-1) : lib.magazines.find(x => x.id === a);
-  const at = NAV.some(([v]) => v === view) ? view : 'today';
+  const at = view === 'issues' ? 'library' : view === 'plan' || view === 'magazines' ? 'studio' : NAV.some(([v]) => v === view) ? view : 'today';
   const screen = view === 'read' && issue ? <Reading key={hashKey(a, b)} x={issue} lesson={parseInt(b) || 0} onRead={onRead} />
     : view === 'issue' && issue ? <Detail key={a} x={issue} />
     : view === 'setup' ? <Setup step={Math.min(4, Math.max(1, parseInt(a) || 1))} /> : view === 'guide' ? <Guide />
     : view === 'new' ? <Editor key="new" /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
-    : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} /> : view === 'claude' ? <Claude username={username} onSignOut={onSignOut} />
-    : <>{at === 'issues' ? <Issues /> : at === 'plan' ? <Plan /> : at === 'magazines' ? <Magazines /> : <Today />}<Nav at={at} /></>;
+    : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} start={b} /> : view === 'style' && m ? <Style key={m.id} m={m} /> : view === 'claude' ? <Claude username={username} onSignOut={onSignOut} />
+    : <>{at === 'library' ? <Shelf /> : view === 'plan' ? <Plan /> : view === 'magazines' ? <Magazines /> : at === 'studio' ? <Studio id={a} /> : <Today />}<Nav at={at} /></>;
   return <LibCtx value={ctx}>{screen}{toast}</LibCtx>;
 }
 const hashKey = (a: string, b: string) => `${a}/${b}`;

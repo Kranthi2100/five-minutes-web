@@ -8,19 +8,19 @@ export const useLib = () => useContext(LibCtx);
 
 /* Choices, in the order they are shown */
 export const TEMPLATES = [['poster', 'Poster', 'Good for daily micro-lessons with punchy artwork.'], ['journal', 'Journal', 'Serif type and framed pictures for calm Sunday long reads.'], ['manual', 'Field Manual', 'Typewriter mono on tinted paper for technical recipes.'], ['cards', 'Cards', 'Rounded colour blocks for scannable weekday quick bites.'], ['broadsheet', 'Broadsheet', 'Newspaper front page for multi-topic digests.'], ['night', 'Night', 'Light type on deep black for calm late-evening reading.']] as const;
-export const TURNS = [['curl', 'Curl'], ['hinge', 'Hinge'], ['slide', 'Slide'], ['stack', 'Stack'], ['flipboard', 'Flipboard'], ['fade', 'Fade']] as const;
+export const TURNS = [['slide', 'Slide'], ['curl', 'Curl'], ['hinge', 'Hinge'], ['stack', 'Stack'], ['flipboard', 'Flipboard'], ['fade', 'Fade']] as const;
 export const LENGTHS = [['bites', 'Bites'], ['short', 'Short'], ['long', 'Long']] as const;
 export const VOICES = [['tutor', 'Concise Tutor', 'A tool call is just a typed JSON request.'], ['eli5', 'ELI5', 'Think of the model as a chef asking for a pan.'], ['mentor', 'Senior Mentor', 'Validate schemas before executing side effects.'], ['storyteller', 'Storyteller', 'In 2023, models first learned to reach outside text.'], ['socratic', 'Socratic', 'What happens when a tool returns an error?']] as const;
 export const LAYOUTS = [['tutorial', 'Tutorial'], ['deep dive', 'Deep Dive'], ['flashcard', 'Flashcard'], ['quiz', 'Quiz'], ['lab', 'Lab'], ['case study', 'Case Study'], ['recap', 'Recap']] as const;
 export const fontFor = (template: string) => ({ journal: 'serif', manual: 'mono' })[template] ?? 'grotesk';
 export const defaults: Settings = {
-  template: 'poster', inks: 0, artStyle: 'risograph', font: 'grotesk', cover: 'full', coverLines: true, largeNumber: true, length: 'short', split: true, turn: 'curl', textSize: 18,
+  template: 'poster', inks: 0, artStyle: 'risograph', font: 'grotesk', cover: 'full', coverLines: true, largeNumber: true, length: 'short', split: true, turn: 'slide', textSize: 18,
   categories: [], voice: 'tutor', layout: 'tutorial', quotes: true, code: true, takeaways: true, check: true, level: 'beginner', notes: '', days: [0, 1, 2, 3, 4, 5, 6], time: '07:30', recap: true, review: false, language: 'English',
 };
 
 export const INKS = [['#b80a0a', '#1c1e1f', '#f6ecd8'], ['#1d4ed8', '#c4160f', '#f6ecd8'], ['#0b5f9e', '#d97a06', '#fdf3dc'], ['#0d6457', '#e11d54', '#f6efe2'], ['#4636c9', '#64a30d', '#f5f1e6'], ['#1c1e1f', '#ea5a0c', '#f3efe6']] as const;
 export const inks = (n: number) => INKS[n] ?? INKS[0];
-export const vars = (n: number) => { const [a, b, p] = inks(n); return { '--a': a, '--b': b, '--paper': p } as CSSProperties; };
+export const vars = (n: number) => { const [a, b, p] = inks(n); return { '--a': a, '--b': b, '--paper': p, '--c': n === 1 ? '#b80a0a' : '#1d4ed8' } as CSSProperties; };
 
 const day = (o: Intl.DateTimeFormatOptions) => { const f = new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' }); return (d: string) => f.format(new Date(`${d}T00:00:00Z`)); };
 export const shortDay = day({ day: 'numeric', month: 'short' }), longDay = day({ weekday: 'short', day: 'numeric', month: 'long' }), monthName = day({ month: 'long', year: 'numeric' });
@@ -81,5 +81,5 @@ export function Answer({ l }: { l: { answer: string } }) {
 /** Starting settings for each template. */
 export const sampleLook = (template: string): Settings => ({
   ...defaults, template, font: fontFor(template), inks: ({ journal: 3, manual: 2, cards: 1, broadsheet: 5, night: 4 } as Record<string, number>)[template] ?? 0,
-  cover: ({ journal: 'framed', manual: 'framed', broadsheet: 'split' } as Record<string, string>)[template] ?? 'full', length: template === 'cards' ? 'bites' : template === 'journal' ? 'long' : 'short', turn: template === 'cards' ? 'stack' : 'curl',
+  cover: ({ journal: 'framed', manual: 'framed', broadsheet: 'split' } as Record<string, string>)[template] ?? 'full', length: template === 'cards' ? 'bites' : template === 'journal' ? 'long' : 'short', turn: 'slide',
 });

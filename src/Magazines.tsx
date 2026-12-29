@@ -10,11 +10,11 @@ const demo = (length = 'short') => ({ ...sampleIssue(length), number: 12 });
 
 export function Magazines() {
   const { lib, act } = useLib();
-  return <div className="view edge"><div className="bar pad0"><h1>My Magazines</h1><span className="eye dim">{lib.magazines.filter(m => m.active).length} active</span></div>
+  return <div className="view edge"><button className="link pad0" onClick={() => go('studio')}>← Studio</button><div className="bar pad0"><h1>My Magazines</h1><span className="eye dim">{lib.magazines.filter(m => m.active).length} active</span></div>
     {lib.magazines.map(m => { const s = m.settings, latest = lib.issues.find(i => i.magazine === m.id); return <section key={m.id} className={`mag ${m.active ? '' : 'off'}`} style={{ background: inks(s.inks)[0] }}>
       <div><Art x={latest ?? { art: 0 }} look={s} /><span><span className="eye">{daysText(s.days)} · {s.categories.filter(c => c.count).map(c => c.name).join(', ') || 'No categories yet'} · {s.length}</span><h2>{m.name}</h2><small>Template: {nameOf(TEMPLATES, s.template)}</small></span></div>
       <div><button className="white" onClick={() => go(`customise/${m.id}`)}>Customise</button><button aria-pressed={m.active} onClick={() => act('PUT', `/magazines/${m.id}`, { ...m, id: undefined, active: !m.active })}>{m.active ? 'Active' : 'Paused'}</button></div></section>; })}
-    <div className="pad0"><Btn className="pill wide" onClick={() => go('templates')}>+ New magazine</Btn><Btn two className="pill wide" onClick={() => go('claude')}>Connect Claude</Btn><button className="link mid" onClick={() => go('guide')}>How Five Minutes works</button></div></div>;
+    <div className="pad0"><Btn className="pill wide" onClick={() => go('templates')}>+ New magazine</Btn></div></div>;
 }
 
 export function Templates() {
@@ -32,8 +32,8 @@ export function Templates() {
 }
 
 const TABS = ['Look', 'Reading', 'Content', 'Schedule'] as const;
-export function Customise({ m }: { m: Magazine }) {
-  const { lib, act } = useLib(), [s, setS] = useState(m.settings), [name, setName] = useState(m.name), [tab, setTab] = useState<typeof TABS[number]>('Look'), [dirty, setDirty] = useState(false), [trying, setTrying] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLDialogElement>(null);
+export function Customise({ m, start }: { m: Magazine; start?: string }) {
+  const { lib, act } = useLib(), [s, setS] = useState(m.settings), [name, setName] = useState(m.name), [tab, setTab] = useState<typeof TABS[number]>(TABS.find(t => t === start) ?? 'Look'), back = start ? `studio/${m.id}` : 'magazines', [dirty, setDirty] = useState(false), [trying, setTrying] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLDialogElement>(null);
   const set = (x: Partial<Settings>) => { setS({ ...s, ...x }); setDirty(true); };
   const cat = (i: number, x: Partial<Settings['categories'][0]>) => set({ categories: s.categories.map((c, j) => i === j ? { ...c, ...x } : c) });
   const total = s.categories.reduce((n, c) => n + c.count, 0), latest = lib.issues.find(i => i.magazine === m.id), x = latest ? { ...latest, inks: s.inks } : { ...demo(), inks: s.inks };
@@ -55,7 +55,7 @@ export function Customise({ m }: { m: Magazine }) {
         <Pick label="Cover layout" value={s.cover} options={[['full', 'Full bleed'], ['framed', 'Framed'], ['split', 'Split grid']]} onPick={cover => set({ cover })} />
         <Check label="Cover lines" note="Show lesson titles on the cover" on={s.coverLines} set={coverLines => set({ coverLines })} /><Check label="Large issue number" note="Print an oversized number" on={s.largeNumber} set={largeNumber => set({ largeNumber })} /></>}
       {tab === 'Reading' && <><Pick label="Length" hint="How much there is to read in each lesson." cols={1} value={s.length} options={[['bites', <span className="opt"><b>Bites</b><small>All on one page</small></span>], ['short', <span className="opt"><b>Short</b><small>About 2 min each</small></span>], ['long', <span className="opt"><b>Long</b><small>A full read, several pages</small></span>]]} onPick={length => set({ length })} />
-        <Check label="Split lessons across pages" note="Turn pages between each lesson" on={s.split} set={split => set({ split })} />
+        <Check label="Fit pages to the screen" note="Turn this off to scroll one long page" on={s.split} set={split => set({ split })} />
         <Pick label="Page turn animation" note={<button type="button" className="mini" onClick={() => setTrying(true)}>Try it</button>} value={s.turn} options={TURNS} onPick={turn => set({ turn })} /><TextSize value={s.textSize} set={textSize => set({ textSize })} /></>}
       {tab === 'Content' && <><div className="lab">Categories per issue<span className="eye dim">{plural(total, 'lesson')}</span><small>The number is how many lessons each issue has on that topic.</small></div>
         {!s.categories.length && <p className="meta">Add at least one, so Claude knows what to write about.</p>}
@@ -73,8 +73,8 @@ export function Customise({ m }: { m: Magazine }) {
         <Info>Claude writes only when it runs. Set it to run every day, shortly before this time.</Info>
         <Check label="Recap every 7th issue" note="Weave recent lessons into a review" on={s.recap} set={recap => set({ recap })} /><Check label="Let me review before publishing" note="Hold new issues as drafts until you approve" on={s.review} set={review => set({ review })} />
         <Pick label="Language" cols={2} value={s.language} options={['English', 'Spanish', 'French', 'German'].map(l => [l, l] as const)} onPick={language => set({ language })} /></>}</div></div>
-    <Fab at="l" label="Back to magazines" onClick={() => dirty ? box.current?.showModal() : go('magazines')}>←</Fab>
+    <Fab at="l" label="Back" onClick={() => dirty ? box.current?.showModal() : go(back)}>←</Fab>
     {dirty && <div className="dock mid"><Btn disabled={busy} onClick={save}>Save</Btn></div>}
-    <dialog ref={box}><h2>Save your changes?</h2><Btn disabled={busy} onClick={async () => { if (await save()) go('magazines'); else box.current?.close(); }}>Save</Btn><Btn two onClick={() => go('magazines')}>Leave without saving</Btn></dialog>
+    <dialog ref={box}><h2>Save your changes?</h2><Btn disabled={busy} onClick={async () => { if (await save()) go(back); else box.current?.close(); }}>Save</Btn><Btn two onClick={() => go(back)}>Leave without saving</Btn></dialog>
     {trying && <Reader x={{ ...demo(s.length === 'bites' ? 'short' : s.length), inks: s.inks }} look={{ ...s, split: true }} name={name} onRead={() => {}} onClose={() => setTrying(false)} sample={<Btn className="pill" onClick={() => setTrying(false)}>Back to settings</Btn>} />}</>;
 }

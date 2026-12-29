@@ -5,9 +5,10 @@ import { INSTALL } from './Install.tsx';
 
 const WORDS = [['magazine', 'Magazine', 'a set of topics with its own look and schedule.'], ['issue', 'Issue', 'one edition, with a few short lessons.'], ['lesson', 'Lesson', 'one idea, about two minutes to read.'], ['plan', 'Plan', 'what is coming next. Change or skip any day.'], ['token', 'Token', 'the key that lets Claude write for you.']] as const;
 const ASKED = [
+  ['How do I turn the page?', 'Tap the right side for the next page and the left side to go back, or swipe. The line at the top shows how far you are. Tap Aa to change the text size, style or page turn.', '', ''],
   ['Why is there no new issue today?', 'Claude writes only when it runs. Check that Claude is still set to run every day, that today is one of your publishing days, and that your key has not expired.', 'claude', 'See Claude’s last run'],
-  ['How do I ask for a topic?', 'Open Plan and type it under “Ask for anything”. Claude answers on its next run. To get a topic in every issue, add it to a magazine instead.', 'plan', 'Open Plan'],
-  ['Can I stop for a while?', 'Yes. Open Magazines and tap Active to pause a magazine. Nothing is deleted, and you can start again whenever you like.', 'magazines', 'Open Magazines'],
+  ['How do I ask for a topic?', 'Open Studio and type it under “Ask for a topic”. Claude answers on its next run. To get a topic in every issue, add it to a magazine instead.', 'studio', 'Open Studio'],
+  ['Can I stop for a while?', 'Yes. Open Studio, then Magazines, and tap Active to pause a magazine. Nothing is deleted, and you can start again whenever you like.', 'magazines', 'Open Magazines'],
   ['Is my token safe?', 'It lets Claude read your topics, plan, requests, feedback and lesson titles, and add issues. It cannot open your account or delete anything you have. Treat it like a password, and stop access if it gets out.', 'claude', 'Manage access'],
   ['Can I use it like an app?', INSTALL, '', ''],
 ] as const;

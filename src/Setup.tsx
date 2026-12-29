@@ -63,7 +63,7 @@ function LookStep({ s, m, save, busy }: { s: Settings; m: Magazine; save: (x: Pa
     <div className="dots" aria-hidden="true">{TEMPLATES.map(([v], i) => <i key={v} className={i === at ? 'on' : ''} />)}</div>
     <div className="mid" aria-live="polite"><h2>{name}</h2><p className="meta">{about}</p></div>
     <Pick label="Colour pair" cols={6} value={ink} onPick={setInk} options={[0, 1, 2, 3, 4, 5].map(n => [n, <span className="swatch" key={n}><i style={{ background: inks(n)[0] }} /><i style={{ background: inks(n)[1] }} /><span className="sr">Pair {n + 1}</span></span>] as const)} />
-    <p className="meta">You can change this later in Magazines.</p>
+    <p className="meta">You can change this later in Studio.</p>
     <div className="dock mid"><Btn disabled={busy} onClick={() => save({ inks: ink, ...(t !== s.template && { template: t, font: fontFor(t), cover: sampleLook(t).cover }) })}>Next</Btn></div></>;
 }
 

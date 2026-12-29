@@ -2,7 +2,7 @@ export type Kind = 'lesson' | 'fact' | 'question' | 'code' | 'quote' | 'word';
 export type Head = { kind: Kind; topic: string; title: string; minutes: number; read: boolean };
 export type Lesson = Head & { body: string; quote: string; code: string; question: string; answer: string; takeaways: string[]; sections: { heading: string; body: string; quote: string }[] };
 export type Look = { template?: string; turn?: string; textSize?: number };
-export type Summary = { id: string; magazine: string; date: string; number: number; title: string; length: string; draft: boolean; look: Look; feel: string | null; feedback: string; inks: number; art: number; lessons: Head[] };
+export type Summary = { id: string; magazine: string; date: string; number: number; title: string; length: string; draft: boolean; look: Look; feel: string | null; feedback: string; saved: boolean; inks: number; art: number; lessons: Head[] };
 export type Issue = Omit<Summary, 'lessons'> & { lessons: Lesson[] };
 export type Settings = {
   template: string; inks: number; artStyle: string; font: string; cover: string; coverLines: boolean; largeNumber: boolean;

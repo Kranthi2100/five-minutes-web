@@ -25,7 +25,7 @@ export function Plan() {
     if (await save({ title: String(f.get('title')), days: Number(f.get('days')), start: g?.start ?? lib.today, paused: g?.paused ?? false })) box.current?.close();
   };
   const skip = (s: Slot, skipped: boolean) => act(s.id ? 'PUT' : 'POST', s.id ? `/plan/${s.id}` : '/plan', { magazine: s.magazine, date: s.date, ...s.data, skipped });
-  return <div className="view"><p className="eye">Schedule and goals</p><div className="bar"><h1>Plan</h1><button className="mini red" onClick={() => go('new')}>+ New issue</button></div>
+  return <div className="view"><button className="link" onClick={() => go('studio')}>← Studio</button><div className="bar"><h1>Coming next</h1><button className="mini red" onClick={() => go('new')}>+ New issue</button></div>
     {help && <div className="help"><Pic name="plan" /><p>This is what Claude will write next. Edit a day, skip it, or ask for something new.</p><button aria-label="Close this tip" onClick={() => { setHelp(false); try { localStorage.setItem('plan-help', '1'); } catch { /* private mode */ } }}>✕</button></div>}
     {g ? <section className="goal"><div className="bar"><span><span className="eye">{g.paused ? 'Paused goal' : 'Active goal'}</span><h2>{g.title}</h2></span><button className="mini" onClick={() => save({ ...g, paused: !g.paused })}>{g.paused ? 'Resume' : 'Pause'}</button></div>
       <div className="bar low"><span className="eye dim">Day {Math.min(day, g.days)} of {g.days}</span><span className="eye dim">{Math.min(100, Math.round(day / g.days * 100))}%</span></div><progress max={g.days} value={Math.min(day, g.days)} aria-label="Goal progress" />
