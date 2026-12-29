@@ -1,0 +1,88 @@
+import '@fontsource-variable/schibsted-grotesk/index.css';
+import './style.css';
+import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { createRoot } from 'react-dom/client';
+import { api, ApiError, say, type Issue, type Lib, type Look, type Summary } from './api.ts';
+import { Claude } from './Claude.tsx';
+import { Detail, Issues, Today } from './Issues.tsx';
+import { Customise, Magazines, Templates } from './Magazines.tsx';
+import { Art, Btn, defaults, fontFor, go, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
+import { Editor, Plan } from './Plan.tsx';
+import { Reader } from './Reader.tsx';
+
+function useHash() {
+  const [h, set] = useState(location.hash.slice(1));
+  useEffect(() => { const f = () => set(location.hash.slice(1)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  return h.split('/');
+}
+const NAV = [['today', 'Today'], ['issues', 'Issues'], ['plan', 'Plan'], ['magazines', 'Magazines']] as const;
+const Nav = ({ at }: { at: string }) => <nav className="nav">{NAV.map(([v, t]) => <button key={v} aria-current={at === v ? 'page' : undefined} onClick={() => go(v)}>{t}</button>)}</nav>;
+
+function SignIn({ onDone }: { onDone: (name: string) => void }) {
+  const [fresh, setFresh] = useState<boolean>(), [coded, setCoded] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { api<{ canSignUp: boolean; needsCode: boolean }>('GET', '/setup').then(r => { setFresh(r.canSignUp); setCoded(r.needsCode); }, e => { setErr(say(e)); setFresh(false); }); }, []);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    const f = new FormData(e.currentTarget);
+    try { onDone((await api<{ username: string }>('POST', fresh ? '/account' : '/session', { username: f.get('username'), password: f.get('password'), ...(fresh && coded && { code: f.get('code') }) })).username); } catch (x) { setErr(say(x)); setBusy(false); }
+  };
+  return <div className="view flush"><div className="hero"><Art x={{ art: 0 }} look={{ ...defaults, inks: 1 }} /></div><form className="pad" onSubmit={submit}><h1 className="t32">Five Minutes</h1><p>{fresh ? 'Create your library. A new lesson, every day.' : 'Sign in to your library.'}</p>
+    <label className="lab" htmlFor="u">Username</label><input id="u" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={40} />
+    <label className="lab" htmlFor="p">Password</label><input id="p" name="password" type="password" autoComplete={fresh ? 'new-password' : 'current-password'} required minLength={fresh ? 12 : 1} maxLength={200} />
+    {fresh && <p className="meta">At least 12 characters. There is no reset by email, so keep it in a password manager.</p>}
+    {fresh && coded && <><label className="lab" htmlFor="c">Setup code</label><input id="c" name="code" type="password" autoComplete="off" required maxLength={200} /><p className="meta">The code set when this library was put online. It is used once.</p></>}
+    {err && <p role="alert" className="error">{err}</p>}<Btn type="submit" disabled={busy || fresh === undefined}>{fresh ? 'Create library' : 'Sign in'}<span aria-hidden="true">→</span></Btn></form></div>;
+}
+
+function Reading({ x, lesson, onRead }: { x: Summary; lesson: number; onRead: (id: string, lessons: number[]) => void }) {
+  const { lib, mag, act } = useLib(), [open, setOpen] = useState<Issue>(), [err, setErr] = useState(''), m = mag(x.magazine);
+  useEffect(() => { let on = true; api<Issue>('GET', `/issues/${x.id}`).then(d => { if (on) setOpen(d); }, e => { if (on) setErr(say(e)); }); return () => { on = false; }; }, [x.id]);
+  const close = useCallback(() => go(`issue/${x.id}`), [x.id]), read = useCallback((l: number[]) => onRead(x.id, l), [x.id, onRead]);
+  const next = lib.issues.find(i => i.id !== x.id && !i.draft && !isRead(i)), look = lookOf(x, m);
+  if (!open) return <div className="reader">{err && <div className="view"><p role="alert">{err}</p><Btn onClick={close}>Back</Btn></div>}</div>;
+  return <Reader x={open} look={look} name={m.name} start={lesson} onRead={read} onClose={close}
+    end={{ next: next && { x: next, m: mag(next.magazine) }, feel: x.feel, feedback: x.feedback, onFeedback: (feel, text) => act('PUT', `/issues/${x.id}/feedback`, { feel, text }) }}
+    settings={{
+      onLook: (l: Look) => act('PUT', `/issues/${x.id}/look`, { ...x.look, ...l }),
+      onWhole: () => act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...m.settings, template: look.template, turn: look.turn, textSize: look.textSize, font: look.template === m.settings.template ? m.settings.font : fontFor(look.template) } }),
+      onAsk: length => act('POST', '/requests', { text: `Write a ${length} version of ${m.name} number ${x.number}, “${x.title || x.lessons[0]?.title}”`.slice(0, 500) }),
+    }} />;
+}
+
+function Library({ username, onSignOut }: { username: string; onSignOut: () => void }) {
+  const [view = '', a = '', b = '', c = ''] = useHash(), [lib, setLib] = useState<Lib>(), [err, setErr] = useState('');
+  const load = useCallback(() => api<Lib>('GET', '/library').then(setLib, e => setErr(say(e))), []);
+  useEffect(() => { load(); const f = () => { if (!document.hidden) load(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [load]);
+  const act = useCallback(async (method: string, path: string, body?: unknown) => { setErr(''); try { await api(method, path, body); await load(); return true; } catch (e) { setErr(say(e)); return false; } }, [load]);
+  // Days should follow the reader's clock, so replace the starting value once.
+  useEffect(() => { const zone = Intl.DateTimeFormat().resolvedOptions().timeZone; if (lib?.timezone === 'UTC' && zone && zone !== 'UTC') act('PUT', '/profile', { timezone: zone, goal: lib.goal }); }, [lib?.timezone]);
+  const onRead = useCallback((id: string, lessons: number[]) => {
+    setLib(l => l && { ...l, issues: l.issues.map(x => x.id === id ? { ...x, lessons: x.lessons.map((o, j) => lessons.includes(j) ? { ...o, read: true } : o) } : x) });
+    Promise.all(lessons.map(n => api('POST', `/issues/${id}/lessons/${n}/read`))).catch(e => setErr(say(e)));
+  }, []);
+  const ctx = useMemo(() => lib && { lib, act, mag: (id: string) => lib.magazines.find(m => m.id === id) ?? lib.magazines[0]! }, [lib, act]);
+  const toast = err && <div className="toast" role="alert"><span>{err}</span><button onClick={() => { setErr(''); load(); }}>OK</button></div>;
+  if (!lib || !ctx) return <><div className="view"><p className="meta">Opening your library</p></div>{toast}</>;
+
+  const issue = lib.issues.find(x => x.id === a), row = lib.plans.find(p => p.id === a), m = a === 'newest' ? lib.magazines.at(-1) : lib.magazines.find(x => x.id === a);
+  const at = NAV.some(([v]) => v === view) ? view : 'today';
+  const screen = view === 'read' && issue ? <Reading key={hashKey(a, b)} x={issue} lesson={parseInt(b) || 0} onRead={onRead} />
+    : view === 'issue' && issue ? <Detail key={a} x={issue} />
+    : view === 'new' ? <Editor key="new" /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
+    : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} /> : view === 'claude' ? <Claude username={username} onSignOut={onSignOut} />
+    : <>{at === 'issues' ? <Issues /> : at === 'plan' ? <Plan /> : at === 'magazines' ? <Magazines /> : <Today />}<Nav at={at} /></>;
+  return <LibCtx value={ctx}>{screen}{toast}</LibCtx>;
+}
+const hashKey = (a: string, b: string) => `${a}/${b}`;
+
+function App() {
+  const [me, setMe] = useState<string | null>(), [err, setErr] = useState('');
+  useEffect(() => {
+    api<{ username: string }>('GET', '/me').then(r => setMe(r.username), e => { if (e instanceof ApiError && e.status === 401) setMe(null); else setErr(say(e)); });
+    const out = () => setMe(null); addEventListener('signed-out', out); return () => removeEventListener('signed-out', out);
+  }, []);
+  const signOut = () => api('DELETE', '/session').then(() => { go('today'); setMe(null); }, e => setErr(say(e)));
+  return <main className="app">{err ? <div className="view"><p role="alert">{err}</p><Btn onClick={() => location.reload()}>Try again</Btn></div> : me === undefined ? null : me === null ? <SignIn onDone={setMe} /> : <Library username={me} onSignOut={signOut} />}</main>;
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

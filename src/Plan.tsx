@@ -1,0 +1,75 @@
+import { useRef, useState, type FormEvent } from 'react';
+import type { Lib, Magazine, Plan as PlanRow, PlanLesson } from './api.ts';
+import { addDays, Btn, Fab, go, LAYOUTS, LENGTHS, longDay, Pick, plural, TEMPLATES, useLib, VOICES, weekday } from './parts.tsx';
+
+type Slot = { id: string | null; magazine: string; date: string; status: 'planned' | 'skipped' | 'open'; data: PlanRow['data'] };
+const fromCategories = (m: Magazine): PlanLesson[] => m.settings.categories.flatMap(c => Array.from({ length: c.count }, () => ({ title: '', category: c.name, notes: '' })));
+
+/** Everything already planned, plus the next week of publishing days nobody has planned yet. */
+export function upcoming(lib: Lib): Slot[] {
+  const rows: Slot[] = lib.plans.filter(p => p.status === 'planned' || p.date >= lib.today);
+  const open = lib.magazines.filter(m => m.active && fromCategories(m).length).flatMap(m => [0, 1, 2, 3, 4, 5, 6, 7].map(n => addDays(lib.today, n))
+    .filter(date => m.settings.days.includes(weekday(date)) && !lib.plans.some(p => p.magazine === m.id && p.date === date) && !(date === lib.today && lib.issues.some(i => i.magazine === m.id && i.date === date)))
+    .map((date): Slot => ({ id: null, magazine: m.id, date, status: 'open', data: { lessons: fromCategories(m) } })));
+  return [...rows, ...open].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function Plan() {
+  const { lib, mag, act } = useLib(), [ask, setAsk] = useState(''), [more, setMore] = useState(6), box = useRef<HTMLDialogElement>(null);
+  const g = lib.goal, day = g ? Math.max(1, Math.round((Date.parse(lib.today) - Date.parse(g.start)) / 86_400_000) + 1) : 0, slots = upcoming(lib);
+  const save = (goal: Lib['goal']) => act('PUT', '/profile', { timezone: lib.timezone, goal });
+  const submitGoal = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    if (await save({ title: String(f.get('title')), days: Number(f.get('days')), start: g?.start ?? lib.today, paused: g?.paused ?? false })) box.current?.close();
+  };
+  const skip = (s: Slot, skipped: boolean) => act(s.id ? 'PUT' : 'POST', s.id ? `/plan/${s.id}` : '/plan', { magazine: s.magazine, date: s.date, ...s.data, skipped });
+  return <div className="view"><p className="eye">Schedule and goals</p><div className="bar"><h1>Plan</h1><button className="mini red" onClick={() => go('new')}>+ New issue</button></div>
+    {g ? <section className="goal"><div className="bar"><span><span className="eye">{g.paused ? 'Paused goal' : 'Active goal'}</span><h2>{g.title}</h2></span><button className="mini" onClick={() => save({ ...g, paused: !g.paused })}>{g.paused ? 'Resume' : 'Pause'}</button></div>
+      <div className="bar low"><span className="eye dim">Day {Math.min(day, g.days)} of {g.days}</span><span className="eye dim">{Math.min(100, Math.round(day / g.days * 100))}%</span></div><progress max={g.days} value={Math.min(day, g.days)} aria-label="Goal progress" />
+      {g.paused && <p className="meta">Claude writes nothing while your goal is paused.</p>}<button className="link" onClick={() => box.current?.showModal()}>Edit goal</button></section>
+      : <button className="note" onClick={() => box.current?.showModal()}><b>Set a goal</b><span>Claude writes towards it →</span></button>}
+    <form onSubmit={async e => { e.preventDefault(); if (ask.trim() && await act('POST', '/requests', { text: ask })) setAsk(''); }}><label className="lab" htmlFor="ask">Ask for anything</label>
+      <div className="ask"><input id="ask" type="text" maxLength={500} placeholder="Add a topic, swap tomorrow, or ask…" value={ask} onChange={e => setAsk(e.target.value)} /><button>Go</button></div></form>
+    {lib.requests.map(r => <div className="req" key={r.id}><span><b>{r.text}</b><small>{r.done ? r.reply : 'Waiting for Claude’s next run'}</small></span><button className="mini" aria-label={`Remove request: ${r.text}`} onClick={() => act('DELETE', `/requests/${r.id}`)}>✕</button></div>)}
+    <div className="head"><h2>Upcoming</h2></div>
+    {!slots.length && <p className="meta">Nothing is scheduled. <button className="link in" onClick={() => go('magazines')}>Choose categories and publishing days</button> for a magazine.</p>}
+    {slots.slice(0, more).map((s, i) => <section className={`slot ${s.status}`} key={s.id ?? `${s.magazine}${s.date}${i}`}><div className="bar low"><span className="eye">{longDay(s.date)}</span><span className="eye dim">{mag(s.magazine).name}</span></div>
+      {s.status === 'open' ? <><b>{[...new Set(s.data.lessons.map(l => l.category))].join(', ')}</b><p className="meta">{plural(s.data.lessons.length, 'lesson')}, Claude chooses</p></>
+        : <ol>{s.data.lessons.map((l, j) => <li key={j}>{l.title || `${l.category}, Claude chooses`}</li>)}</ol>}
+      {s.status === 'skipped' ? <div className="two2"><span className="meta">Skipped</span><button onClick={() => skip(s, false)}>Bring back</button></div>
+        : <div className="two2"><button onClick={() => go(s.id ? `plan/${s.id}` : `plan/new/${s.magazine}/${s.date}`)}>Edit</button><button onClick={() => skip(s, true)}>Skip</button></div>}</section>)}
+    {slots.length > more && <button className="link" onClick={() => setMore(more + 10)}>Show more</button>}
+    <dialog ref={box}><form onSubmit={submitGoal}><h2>Your goal</h2><label className="lab">Goal<input type="text" name="title" required maxLength={80} defaultValue={g?.title} placeholder="AI Agents in 90 days" /></label>
+      <label className="lab">Number of days<input type="number" name="days" required min={1} max={1000} defaultValue={g?.days ?? 90} /></label><Btn type="submit">Save goal</Btn>
+      {g ? <Btn two onClick={async () => { if (await save(null)) box.current?.close(); }}>Remove goal</Btn> : <Btn two onClick={() => box.current?.close()}>Cancel</Btn>}</form></dialog></div>;
+}
+
+/** Edits a planned day, or plans a new issue. */
+export function Editor({ row, magazine, date }: { row?: PlanRow; magazine?: string; date?: string }) {
+  const { lib, mag, act } = useLib(), fresh = !row && !date;
+  const [m, setM] = useState(row?.magazine ?? magazine ?? lib.magazines[0]!.id), [day, setDay] = useState(row?.date ?? date ?? lib.today), [tried, setTried] = useState(false);
+  const start = row?.data.lessons ?? (date ? fromCategories(mag(m)) : []);
+  const [lessons, setLessons] = useState<PlanLesson[]>(start.length ? start : [{ title: '', category: mag(m).settings.categories[0]?.name ?? '', notes: '' }]);
+  const [length, setLength] = useState(row?.data.length ?? mag(m).settings.length), [template, setTemplate] = useState(row?.data.template ?? mag(m).settings.template);
+  const edit = (i: number, x: Partial<PlanLesson>) => setLessons(lessons.map((l, j) => j === i ? { ...l, ...x } : l)), missing = lessons.some(l => !l.category.trim());
+  const save = async () => {
+    setTried(true);
+    if (!missing && await act(row ? 'PUT' : 'POST', row ? `/plan/${row.id}` : '/plan', { magazine: m, date: day, lessons, length, template, skipped: false })) go('plan');
+  };
+  return <><div className="view editor"><p className="eye">{fresh ? 'Claude writes it on its next run' : `${longDay(day)} · ${mag(m).name}`}</p><h1>{fresh ? 'New issue' : 'Edit planned issue'}</h1>
+    {fresh && <Pick label="Magazine" value={m} options={lib.magazines.map(x => [x.id, x.name] as const)} onPick={v => { setM(v); setLength(mag(v).settings.length); setTemplate(mag(v).settings.template); }} />}
+    <label className="lab">Date<input type="date" required min={lib.today} value={day} onChange={e => e.target.value && setDay(e.target.value)} /></label>
+    <div className="lab">Lessons<span className="eye dim">{plural(new Set(lessons.map(l => l.category).filter(Boolean)).size, 'topic')}</span></div>
+    <datalist id="cats">{[...new Set(lib.magazines.flatMap(x => x.settings.categories.map(c => c.name)))].map(c => <option key={c} value={c} />)}</datalist>
+    {lessons.map((l, i) => <section className="les" key={i}><div className="bar low"><span className="eye">Lesson {String(i + 1).padStart(2, '0')}</span>{lessons.length > 1 && <button className="mini" aria-label={`Remove lesson ${i + 1}`} onClick={() => setLessons(lessons.filter((_, j) => j !== i))}>✕</button>}</div>
+      <label className="lab">Category<input type="text" list="cats" maxLength={60} aria-invalid={tried && !l.category.trim()} value={l.category} onChange={e => edit(i, { category: e.target.value })} /></label>
+      <label className="lab">Topic<input type="text" maxLength={120} placeholder="Leave empty and Claude chooses" value={l.title} onChange={e => edit(i, { title: e.target.value })} /></label>
+      <details><summary>Voice, layout and notes</summary><Pick label="Voice" value={l.voice ?? mag(m).settings.voice} options={VOICES} onPick={voice => edit(i, { voice })} />
+        <Pick label="Lesson layout" value={l.layout ?? mag(m).settings.layout} options={LAYOUTS} onPick={layout => edit(i, { layout })} />
+        <label className="lab">Notes for this lesson<textarea maxLength={1000} placeholder="Include an example in TypeScript…" value={l.notes} onChange={e => edit(i, { notes: e.target.value })} /></label></details></section>)}
+    {lessons.length < 12 && <button className="add" onClick={() => setLessons([...lessons, { title: '', category: '', notes: '' }])}>+ Add a lesson</button>}
+    <Pick label="Length" value={length} options={LENGTHS} onPick={setLength} /><Pick label="Template" value={template} options={TEMPLATES} onPick={setTemplate} />
+    {tried && missing && <p role="alert" className="error">Give every lesson a category.</p>}</div>
+    <Fab at="l" label="Back to plan" onClick={() => go('plan')}>{fresh ? '✕' : '←'}</Fab><div className="dock mid"><Btn onClick={save}>{fresh ? 'Add to plan' : 'Save'}</Btn></div></>;
+}

@@ -1,0 +1,33 @@
+export type Kind = 'lesson' | 'fact' | 'question' | 'code' | 'quote' | 'word';
+export type Head = { kind: Kind; topic: string; title: string; minutes: number; read: boolean };
+export type Lesson = Head & { body: string; quote: string; code: string; question: string; answer: string; takeaways: string[]; sections: { heading: string; body: string; quote: string }[] };
+export type Look = { template?: string; turn?: string; textSize?: number };
+export type Summary = { id: string; magazine: string; date: string; number: number; title: string; length: string; draft: boolean; look: Look; feel: string | null; feedback: string; inks: number; art: number; lessons: Head[] };
+export type Issue = Omit<Summary, 'lessons'> & { lessons: Lesson[] };
+export type Settings = {
+  template: string; inks: number; artStyle: string; font: string; cover: string; coverLines: boolean; largeNumber: boolean;
+  length: string; split: boolean; turn: string; textSize: number;
+  categories: { name: string; goal: string; count: number }[]; voice: string; layout: string; quotes: boolean; code: boolean; takeaways: boolean; check: boolean; level: string; notes: string;
+  days: number[]; time: string; recap: boolean; review: boolean; language: string;
+};
+export type Magazine = { id: string; name: string; active: boolean; settings: Settings };
+export type PlanLesson = { title: string; category: string; voice?: string; layout?: string; notes: string };
+export type Plan = { id: string; magazine: string; date: string; status: 'planned' | 'skipped'; byOwner: boolean; data: { lessons: PlanLesson[]; length?: string; template?: string } };
+export type Goal = { title: string; start: string; days: number; paused: boolean };
+export type Lib = { timezone: string; goal: Goal | null; today: string; magazines: Magazine[]; issues: Summary[]; plans: Plan[]; requests: { id: string; text: string; reply: string | null; done: boolean }[] };
+export type Token = { id: string; name: string; hint: string; createdAt: string; expiresAt: string; lastUsedAt: string | null };
+export type NewToken = { id: string; name: string; token: string; expiresAt: string };
+
+export const say = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong';
+export class ApiError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
+
+export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/v1${path}`, { method, credentials: 'same-origin', ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+  } catch { throw new ApiError(0, 'Can’t reach the server. Check that it is running.'); }
+  const data = await res.json().catch(() => undefined);
+  if (res.ok) return data as T;
+  if (res.status === 401 && path !== '/session' && path !== '/me') dispatchEvent(new Event('signed-out'));
+  throw new ApiError(res.status, data?.message ?? 'The server isn’t responding. Try again shortly.');
+}
