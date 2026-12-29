@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { Lib, Magazine, Plan as PlanRow, PlanLesson } from './api.ts';
 import { addDays, Btn, Fab, go, LAYOUTS, LENGTHS, longDay, Pick, plural, TEMPLATES, useLib, VOICES, weekday } from './parts.tsx';
+import { Pic } from './pics.tsx';
 
-type Slot = { id: string | null; magazine: string; date: string; status: 'planned' | 'skipped' | 'open'; data: PlanRow['data'] };
+type Slot = { id: string | null; magazine: string; date: string; status: 'planned' | 'skipped' | 'open'; byOwner?: boolean; data: PlanRow['data'] };
 const fromCategories = (m: Magazine): PlanLesson[] => m.settings.categories.flatMap(c => Array.from({ length: c.count }, () => ({ title: '', category: c.name, notes: '' })));
 
 /** Everything already planned, plus the next week of publishing days nobody has planned yet. */
@@ -15,7 +16,7 @@ export function upcoming(lib: Lib): Slot[] {
 }
 
 export function Plan() {
-  const { lib, mag, act } = useLib(), [ask, setAsk] = useState(''), [more, setMore] = useState(6), box = useRef<HTMLDialogElement>(null);
+  const { lib, mag, act } = useLib(), [ask, setAsk] = useState(''), [more, setMore] = useState(6), [help, setHelp] = useState(() => { try { return !localStorage.getItem('plan-help'); } catch { return true; } }), field = useRef<HTMLInputElement>(null), box = useRef<HTMLDialogElement>(null);
   const g = lib.goal, day = g ? Math.max(1, Math.round((Date.parse(lib.today) - Date.parse(g.start)) / 86_400_000) + 1) : 0, slots = upcoming(lib);
   const save = (goal: Lib['goal']) => act('PUT', '/profile', { timezone: lib.timezone, goal });
   const submitGoal = async (e: FormEvent<HTMLFormElement>) => {
@@ -25,17 +26,19 @@ export function Plan() {
   };
   const skip = (s: Slot, skipped: boolean) => act(s.id ? 'PUT' : 'POST', s.id ? `/plan/${s.id}` : '/plan', { magazine: s.magazine, date: s.date, ...s.data, skipped });
   return <div className="view"><p className="eye">Schedule and goals</p><div className="bar"><h1>Plan</h1><button className="mini red" onClick={() => go('new')}>+ New issue</button></div>
+    {help && <div className="help"><Pic name="plan" /><p>This is what Claude will write next. Edit a day, skip it, or ask for something new.</p><button aria-label="Close this tip" onClick={() => { setHelp(false); try { localStorage.setItem('plan-help', '1'); } catch { /* private mode */ } }}>✕</button></div>}
     {g ? <section className="goal"><div className="bar"><span><span className="eye">{g.paused ? 'Paused goal' : 'Active goal'}</span><h2>{g.title}</h2></span><button className="mini" onClick={() => save({ ...g, paused: !g.paused })}>{g.paused ? 'Resume' : 'Pause'}</button></div>
       <div className="bar low"><span className="eye dim">Day {Math.min(day, g.days)} of {g.days}</span><span className="eye dim">{Math.min(100, Math.round(day / g.days * 100))}%</span></div><progress max={g.days} value={Math.min(day, g.days)} aria-label="Goal progress" />
       {g.paused && <p className="meta">Claude writes nothing while your goal is paused.</p>}<button className="link" onClick={() => box.current?.showModal()}>Edit goal</button></section>
       : <button className="note" onClick={() => box.current?.showModal()}><b>Set a goal</b><span>Claude writes towards it →</span></button>}
     <form onSubmit={async e => { e.preventDefault(); if (ask.trim() && await act('POST', '/requests', { text: ask })) setAsk(''); }}><label className="lab" htmlFor="ask">Ask for anything</label>
-      <div className="ask"><input id="ask" type="text" maxLength={500} placeholder="Add a topic, swap tomorrow, or ask…" value={ask} onChange={e => setAsk(e.target.value)} /><button>Go</button></div></form>
+      <div className="ask"><input id="ask" ref={field} type="text" maxLength={500} placeholder="Add a topic, swap tomorrow, or ask…" value={ask} onChange={e => setAsk(e.target.value)} /><button>Ask</button></div>
+      <div className="eg">{['Explain JWT expiry', 'Swap tomorrow for history', 'Make lessons easier'].map(t => <button type="button" key={t} onClick={() => { setAsk(t); field.current?.focus(); }}>{t}</button>)}</div><p className="meta">Claude answers on its next run.</p></form>
     {lib.requests.map(r => <div className="req" key={r.id}><span><b>{r.text}</b><small>{r.done ? r.reply : 'Waiting for Claude’s next run'}</small></span><button className="mini" aria-label={`Remove request: ${r.text}`} onClick={() => act('DELETE', `/requests/${r.id}`)}>✕</button></div>)}
     <div className="head"><h2>Upcoming</h2></div>
     {!slots.length && <p className="meta">Nothing is scheduled. <button className="link in" onClick={() => go('magazines')}>Choose categories and publishing days</button> for a magazine.</p>}
-    {slots.slice(0, more).map((s, i) => <section className={`slot ${s.status}`} key={s.id ?? `${s.magazine}${s.date}${i}`}><div className="bar low"><span className="eye">{longDay(s.date)}</span><span className="eye dim">{mag(s.magazine).name}</span></div>
-      {s.status === 'open' ? <><b>{[...new Set(s.data.lessons.map(l => l.category))].join(', ')}</b><p className="meta">{plural(s.data.lessons.length, 'lesson')}, Claude chooses</p></>
+    {slots.slice(0, more).map((s, i) => <section className={`slot ${s.status}`} key={s.id ?? `${s.magazine}${s.date}${i}`}><div className="bar low"><span className="eye">{longDay(s.date)}</span><span className={`tag ${s.byOwner ? 'you' : ''}`}>{s.status === 'open' ? 'Claude will choose' : s.byOwner ? 'You planned this' : 'Claude suggested this'}</span></div>{lib.magazines.length > 1 && <p className="meta">{mag(s.magazine).name}</p>}
+      {s.status === 'open' ? <><b>{[...new Set(s.data.lessons.map(l => l.category))].join(', ')}</b><p className="meta">{plural(s.data.lessons.length, 'lesson')}</p></>
         : <ol>{s.data.lessons.map((l, j) => <li key={j}>{l.title || `${l.category}, Claude chooses`}</li>)}</ol>}
       {s.status === 'skipped' ? <div className="two2"><span className="meta">Skipped</span><button onClick={() => skip(s, false)}>Bring back</button></div>
         : <div className="two2"><button onClick={() => go(s.id ? `plan/${s.id}` : `plan/new/${s.magazine}/${s.date}`)}>Edit</button><button onClick={() => skip(s, true)}>Skip</button></div>}</section>)}

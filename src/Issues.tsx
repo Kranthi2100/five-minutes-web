@@ -1,16 +1,37 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Summary } from './api.ts';
-import { Art, Btn, Cover, Fab, go, inks, lookOf, minutes, monthName, plural, Progress, readHash, readLabel, shortDay, status, titleOf, useLib, vars } from './parts.tsx';
+import { useTokens } from './Claude.tsx';
+import { Art, Btn, Cover, Fab, go, inks, lookOf, minutes, monthName, plural, Progress, readHash, readLabel, shortDay, status, titleOf, sampleLook, useLib, vars } from './parts.tsx';
+import { Pic } from './pics.tsx';
+import { Reader, sampleIssue } from './Reader.tsx';
+import { daysText } from './Setup.tsx';
 
-export const Empty = () => <div className="empty"><h2>No issues yet</h2><p>Choose what a magazine covers, then connect Claude. New issues land here.</p><Btn onClick={() => go('magazines')}>Set up your magazine</Btn></div>;
+const Empty = () => <div className="empty"><Pic name="issue" className="framed" /><h2>No issues yet</h2><p>Every issue Claude writes is kept here, so you can read it again or search it.</p><Btn onClick={() => go('today')}>See what’s left to set up</Btn></div>;
+
+/** Today before the first issue: what is done, what is left, and what to expect. */
+function Start() {
+  const { lib, reload } = useLib(), { list, seen, err } = useTokens(15000), [sample, setSample] = useState(false);
+  // Shows the first issue as soon as it lands, without leaving the screen.
+  useEffect(() => { reload(); const t = setInterval(() => { if (!document.hidden) reload(); }, 15000); return () => clearInterval(t); }, [reload]);
+  const m = lib.magazines.find(x => x.active && x.settings.categories.some(c => c.count) && x.settings.days.length) ?? lib.magazines.find(x => x.active) ?? lib.magazines[0]!, s = m.settings, look = sampleLook('poster');
+  const topics = s.categories.some(c => c.count), days = m.active && !!s.days.length, left = [topics, days, !!seen].filter(x => !x).length;
+  const rows = [[topics, 'Topics chosen', 'Choose your topics', 'Choose', 'setup/1'], [days, `Schedule set, ${daysText(s.days)} at ${s.time}`, m.active ? 'Set a schedule' : 'Your magazine is paused', m.active ? 'Set' : 'Open', m.active ? 'setup/3' : 'magazines'], [!!seen, 'Claude is connected', list?.length ? 'Waiting for Claude’s first run' : 'Connect Claude', list?.length ? 'Check' : 'Connect', 'claude']] as const;
+  const first = rows.findIndex(([ok]) => !ok);
+  return <><Pic name="typewriter" className="wide" /><h1>{left ? `${['', 'One step', 'Two steps', 'Three steps'][left]} left` : 'Your first issue is on its way'}</h1>
+    <p>{topics && days && !seen ? 'Connect Claude and your first issue appears here after it runs.' : left ? 'Finish these and Claude can write your first issue.' : 'It appears here after Claude’s next run on a publishing day.'}</p>
+    <ul className="todo">{rows.map(([ok, done, todo, label, to], i) => <li key={to}><span className={`tick ${ok ? 'on' : ''}`} aria-hidden="true">{ok && '✓'}</span><b>{ok ? done : todo}<span className="sr">{ok ? ', done' : ', not done'}</span></b>{!ok && <button className={`mini ${i === first ? 'red' : ''}`} onClick={() => go(to)}>{label}</button>}</li>)}</ul>
+    {err && <p role="alert" className="error">{err}</p>}
+    <button className="taste" onClick={() => setSample(true)}><Art x={{ art: 0 }} look={{ ...look, inks: 1 }} /><span><b>Read a sample issue</b><span className="meta">See what you will get</span></span><span aria-hidden="true">→</span></button>
+    {sample && <Reader x={sampleIssue('short')} look={look} name="Sample" onRead={() => {}} onClose={() => setSample(false)} sample={<Btn className="pill" onClick={() => setSample(false)}>Close the sample</Btn>} />}</>;
+}
 const open = (x: Summary) => go(`issue/${x.id}`);
 const views = [['stand', 'Stand'], ['wall', 'Wall'], ['spines', 'Spines']] as const;
 
 export function Today() {
   const { lib, mag } = useLib(), out = lib.issues.filter(x => !x.draft), drafts = lib.issues.filter(x => x.draft), x = out[0];
-  return <div className="view"><div className="bar"><h1>Five Minutes</h1>{x && <span className="eye dim">{shortDay(x.date)}</span>}</div>
+  return <div className="view"><div className="bar"><h1>Five Minutes</h1><span className="ends">{x && <span className="eye dim">{shortDay(x.date)}</span>}<button className="link" onClick={() => go('guide')}>Guide</button></span></div>
     {drafts[0] && <button className="note" onClick={() => open(drafts[0]!)}><b>{plural(drafts.length, 'draft')} to review</b><span aria-hidden="true">→</span></button>}
-    {!x ? !drafts[0] && <Empty /> : <><button className="plainbtn" onClick={() => open(x)} aria-label={`Open ${titleOf(x)}`}><Cover x={x} m={mag(x.magazine)} /></button>
+    {!x ? !drafts[0] && <Start /> : <><button className="plainbtn" onClick={() => open(x)} aria-label={`Open ${titleOf(x)}`}><Cover x={x} m={mag(x.magazine)} /></button>
       <Progress of={x.lessons.length} on={j => x.lessons[j]!.read} /><Btn onClick={() => go(readHash(x))}>{readLabel(x)}<span aria-hidden="true">→</span></Btn>
       {out.length > 1 && <><div className="head"><h2>Recent</h2><button className="link" onClick={() => go('issues')}>See all</button></div>
         <div className="strip">{out.slice(1, 9).map(o => <button key={o.id} onClick={() => open(o)} aria-label={`Open ${titleOf(o)}`}><Cover x={o} m={mag(o.magazine)} /></button>)}</div></>}</>}</div>;

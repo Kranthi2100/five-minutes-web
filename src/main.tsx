@@ -4,11 +4,14 @@ import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent }
 import { createRoot } from 'react-dom/client';
 import { api, ApiError, say, type Issue, type Lib, type Look, type Summary } from './api.ts';
 import { Claude } from './Claude.tsx';
+import { Guide } from './Guide.tsx';
 import { Detail, Issues, Today } from './Issues.tsx';
 import { Customise, Magazines, Templates } from './Magazines.tsx';
-import { Art, Btn, defaults, fontFor, go, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
+import { Btn, fontFor, go, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
 import { Editor, Plan } from './Plan.tsx';
+import { Pic } from './pics.tsx';
 import { Reader } from './Reader.tsx';
+import { HowItWorks, Setup } from './Setup.tsx';
 
 function useHash() {
   const [h, set] = useState(location.hash.slice(1));
@@ -19,19 +22,23 @@ const NAV = [['today', 'Today'], ['issues', 'Issues'], ['plan', 'Plan'], ['magaz
 const Nav = ({ at }: { at: string }) => <nav className="nav">{NAV.map(([v, t]) => <button key={v} aria-current={at === v ? 'page' : undefined} onClick={() => go(v)}>{t}</button>)}</nav>;
 
 function SignIn({ onDone }: { onDone: (name: string) => void }) {
-  const [fresh, setFresh] = useState<boolean>(), [coded, setCoded] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  useEffect(() => { api<{ canSignUp: boolean; needsCode: boolean }>('GET', '/setup').then(r => { setFresh(r.canSignUp); setCoded(r.needsCode); }, e => { setErr(say(e)); setFresh(false); }); }, []);
+  const [fresh, setFresh] = useState<boolean>(), [coded, setCoded] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [page, setPage] = useState<'' | 'how' | 'form'>(''), [open, setOpen] = useState(false);
+  useEffect(() => { api<{ canSignUp: boolean; needsCode: boolean }>('GET', '/setup').then(r => { setFresh(r.canSignUp); setOpen(r.canSignUp); setCoded(r.needsCode); }, e => { setErr(say(e)); setFresh(false); }); }, []);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setBusy(true); setErr('');
     const f = new FormData(e.currentTarget);
-    try { onDone((await api<{ username: string }>('POST', fresh ? '/account' : '/session', { username: f.get('username'), password: f.get('password'), ...(fresh && coded && { code: f.get('code') }) })).username); } catch (x) { setErr(say(x)); setBusy(false); }
+    try { const { username } = await api<{ username: string }>('POST', fresh ? '/account' : '/session', { username: f.get('username'), password: f.get('password'), ...(fresh && coded && { code: f.get('code') }) }); if (fresh) go('setup/1'); onDone(username); } catch (x) { setErr(say(x)); setBusy(false); }
   };
-  return <div className="view flush"><div className="hero"><Art x={{ art: 0 }} look={{ ...defaults, inks: 1 }} /></div><form className="pad" onSubmit={submit}><h1 className="t32">Five Minutes</h1><p>{fresh ? 'Create your library. A new lesson, every day.' : 'Sign in to your library.'}</p>
+  if (fresh === undefined) return null;
+  if (page === 'how') return <HowItWorks onBack={() => setPage(open ? '' : 'form')} onNext={() => setPage('form')} next={open ? 'Set up my magazine' : 'Sign in'} />;
+  if (open && !page) return <div className="view flush welcome"><Pic name="welcome" className="tall" /><div className="pad"><p className="eye">Five Minutes</p><h1>A magazine about what you want to learn</h1><p>You choose the topics. Claude writes each issue. You read it in about five minutes.</p>
+    <Btn className="pill wide" onClick={() => setPage('how')}>See how it works</Btn>{!coded && <button className="link mid" onClick={() => { setFresh(false); setPage('form'); }}>Sign in</button>}</div></div>;
+  return <div className="view flush"><Pic name="welcome" className="wide" /><form className="pad" onSubmit={submit}><h1 className="t32">{fresh ? 'Create your library' : 'Five Minutes'}</h1><p>{fresh ? 'Only you can open it. Next, you choose your topics.' : 'Sign in to your library.'}</p>
     <label className="lab" htmlFor="u">Username</label><input id="u" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={40} />
     <label className="lab" htmlFor="p">Password</label><input id="p" name="password" type="password" autoComplete={fresh ? 'new-password' : 'current-password'} required minLength={fresh ? 12 : 1} maxLength={200} />
     {fresh && <p className="meta">At least 12 characters. There is no reset by email, so keep it in a password manager.</p>}
-    {fresh && coded && <><label className="lab" htmlFor="c">Setup code</label><input id="c" name="code" type="password" autoComplete="off" required maxLength={200} /><p className="meta">The code set when this library was put online. It is used once.</p></>}
-    {err && <p role="alert" className="error">{err}</p>}<Btn type="submit" disabled={busy || fresh === undefined}>{fresh ? 'Create library' : 'Sign in'}<span aria-hidden="true">→</span></Btn></form></div>;
+    {fresh && coded && <><label className="lab" htmlFor="c">Setup code</label><input id="c" name="code" type="password" autoComplete="off" required maxLength={200} /><p className="meta">It proves this library is yours, so a stranger can’t claim it first. You need it only once. On Render, open your service, then Environment, and copy SETUP_CODE.</p></>}
+    {err && <p role="alert" className="error">{err}</p>}<Btn type="submit" disabled={busy || fresh === undefined}>{fresh ? 'Create library' : 'Sign in'}<span aria-hidden="true">→</span></Btn><button type="button" className="link mid" onClick={() => { setErr(''); setFresh(open); setPage(open ? '' : 'how'); }}>{open ? 'Back' : 'How it works'}</button></form></div>;
 }
 
 function Reading({ x, lesson, onRead }: { x: Summary; lesson: number; onRead: (id: string, lessons: number[]) => void }) {
@@ -60,7 +67,7 @@ function Library({ username, onSignOut }: { username: string; onSignOut: () => v
     setLib(l => l && { ...l, issues: l.issues.map(x => x.id === id ? { ...x, lessons: x.lessons.map((o, j) => lessons.includes(j) ? { ...o, read: true } : o) } : x) });
     Promise.all(lessons.map(n => api('POST', `/issues/${id}/lessons/${n}/read`))).catch(e => setErr(say(e)));
   }, []);
-  const ctx = useMemo(() => lib && { lib, act, mag: (id: string) => lib.magazines.find(m => m.id === id) ?? lib.magazines[0]! }, [lib, act]);
+  const ctx = useMemo(() => lib && { lib, act, reload: load, mag: (id: string) => lib.magazines.find(m => m.id === id) ?? lib.magazines[0]! }, [lib, act, load]);
   const toast = err && <div className="toast" role="alert"><span>{err}</span><button onClick={() => { setErr(''); load(); }}>OK</button></div>;
   if (!lib || !ctx) return <><div className="view"><p className="meta">Opening your library</p></div>{toast}</>;
 
@@ -68,6 +75,7 @@ function Library({ username, onSignOut }: { username: string; onSignOut: () => v
   const at = NAV.some(([v]) => v === view) ? view : 'today';
   const screen = view === 'read' && issue ? <Reading key={hashKey(a, b)} x={issue} lesson={parseInt(b) || 0} onRead={onRead} />
     : view === 'issue' && issue ? <Detail key={a} x={issue} />
+    : view === 'setup' ? <Setup step={Math.min(4, Math.max(1, parseInt(a) || 1))} /> : view === 'guide' ? <Guide />
     : view === 'new' ? <Editor key="new" /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
     : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} /> : view === 'claude' ? <Claude username={username} onSignOut={onSignOut} />
     : <>{at === 'issues' ? <Issues /> : at === 'plan' ? <Plan /> : at === 'magazines' ? <Magazines /> : <Today />}<Nav at={at} /></>;

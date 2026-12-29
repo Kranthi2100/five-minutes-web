@@ -2,7 +2,7 @@ import { createContext, useContext, useId, useState, type CSSProperties, type Re
 import type { Issue, Lib, Magazine, Settings, Summary } from './api.ts';
 
 export type Any = Summary | Issue;
-type Ctx = { lib: Lib; act: (method: string, path: string, body?: unknown) => Promise<boolean>; mag: (id: string) => Magazine };
+type Ctx = { lib: Lib; act: (method: string, path: string, body?: unknown) => Promise<boolean>; mag: (id: string) => Magazine; reload: () => void };
 export const LibCtx = createContext<Ctx>(null!);
 export const useLib = () => useContext(LibCtx);
 
@@ -67,8 +67,8 @@ export const Progress = ({ on, of }: { on: (j: number) => boolean; of: number })
 export const readHash = (x: Any) => `read/${x.id}/${isRead(x) ? 0 : nextLesson(x)}`;
 export const readLabel = (x: Any) => isRead(x) ? 'Read again' : x.lessons.some(l => l.read) ? 'Continue' : 'Start reading';
 
-export function Pick<T extends string | number>({ label, value, options, onPick, cols = 3, note }: { label: string; value: T | undefined; options: readonly (readonly [T, ReactNode, ...unknown[]])[]; onPick: (v: T) => void; cols?: number; note?: ReactNode }) {
-  return <fieldset><legend className="lab">{label}{note && <span className="eye">{note}</span>}</legend><div className={`pick c${cols}`}>{options.map(([v, t]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onPick(v)}>{t}</button>)}</div></fieldset>;
+export function Pick<T extends string | number>({ label, value, options, onPick, cols = 3, note, hint }: { label: string; value: T | undefined; options: readonly (readonly [T, ReactNode, ...unknown[]])[]; onPick: (v: T) => void; cols?: number; note?: ReactNode; hint?: string }) {
+  return <fieldset><legend className="lab">{label}{note && <span className="eye">{note}</span>}{hint && <small>{hint}</small>}</legend><div className={`pick c${cols}`}>{options.map(([v, t]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onPick(v)}>{t}</button>)}</div></fieldset>;
 }
 export const Check = ({ label, note, on, set }: { label: string; note?: string; on: boolean; set: (v: boolean) => void }) => <label className="check1"><span><b>{label}</b>{note && <small>{note}</small>}</span><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} /></label>;
 export const TextSize = ({ value, set }: { value: number; set: (v: number) => void }) => <label className="size"><span className="lab">Text size<span className="eye">{value} px</span></span><span className="slide"><small>A</small><input type="range" min={14} max={24} value={value} onChange={e => set(Number(e.target.value))} /><b>A</b></span></label>;

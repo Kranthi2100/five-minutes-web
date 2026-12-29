@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { Magazine, Settings } from './api.ts';
 import { Art, Btn, Check, Cover, defaults, Fab, fontFor, go, inks, LAYOUTS, LENGTHS, Pick, plural, sampleLook, TEMPLATES, TextSize, TURNS, useLib, VOICES } from './parts.tsx';
+import { PageThumb, Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
+import { DayPick, daysText, Info, TIMES } from './Setup.tsx';
 
-const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']] as const;
-const when = (d: number[]) => d.length === 7 ? 'Daily' : d.length === 0 ? 'No days' : d.join() === '1,2,3,4,5' ? 'Weekdays' : d.join() === '0,6' ? 'Weekends' : DAYS.filter(([n]) => d.includes(n)).map(([, t]) => t).join(' ');
 const nameOf = (list: readonly (readonly [string, string, ...unknown[]])[], v: string) => list.find(o => o[0] === v)?.[1] ?? v;
 const demo = (length = 'short') => ({ ...sampleIssue(length), number: 12 });
 
@@ -12,9 +12,9 @@ export function Magazines() {
   const { lib, act } = useLib();
   return <div className="view edge"><div className="bar pad0"><h1>My Magazines</h1><span className="eye dim">{lib.magazines.filter(m => m.active).length} active</span></div>
     {lib.magazines.map(m => { const s = m.settings, latest = lib.issues.find(i => i.magazine === m.id); return <section key={m.id} className={`mag ${m.active ? '' : 'off'}`} style={{ background: inks(s.inks)[0] }}>
-      <div><Art x={latest ?? { art: 0 }} look={s} /><span><span className="eye">{when(s.days)} · {s.categories.filter(c => c.count).map(c => c.name).join(', ') || 'No categories yet'} · {s.length}</span><h2>{m.name}</h2><small>Template: {nameOf(TEMPLATES, s.template)}</small></span></div>
+      <div><Art x={latest ?? { art: 0 }} look={s} /><span><span className="eye">{daysText(s.days)} · {s.categories.filter(c => c.count).map(c => c.name).join(', ') || 'No categories yet'} · {s.length}</span><h2>{m.name}</h2><small>Template: {nameOf(TEMPLATES, s.template)}</small></span></div>
       <div><button className="white" onClick={() => go(`customise/${m.id}`)}>Customise</button><button aria-pressed={m.active} onClick={() => act('PUT', `/magazines/${m.id}`, { ...m, id: undefined, active: !m.active })}>{m.active ? 'Active' : 'Paused'}</button></div></section>; })}
-    <div className="pad0"><Btn className="pill wide" onClick={() => go('templates')}>+ New magazine</Btn><Btn two className="pill wide" onClick={() => go('claude')}>Connect Claude</Btn></div></div>;
+    <div className="pad0"><Btn className="pill wide" onClick={() => go('templates')}>+ New magazine</Btn><Btn two className="pill wide" onClick={() => go('claude')}>Connect Claude</Btn><button className="link mid" onClick={() => go('guide')}>How Five Minutes works</button></div></div>;
 }
 
 export function Templates() {
@@ -44,33 +44,33 @@ export function Customise({ m }: { m: Magazine }) {
     return ok;
   };
   return <><div className="view flush custom"><div className="cushead"><div className="bar"><span /><span className="right"><span className="eye dim">{name}</span><b>Customise</b></span></div>
-    <div className="prev"><Cover x={x} m={{ name, settings: s }} look={s} /><div className={`mini-page t-${s.template} f-${s.font}`}><Art x={x} look={s} lesson={1} /><b>{x.lessons[0]!.title}</b><p>{nameOf(VOICES, s.voice)} · {nameOf(LAYOUTS, s.layout)}</p><span className="eye">{tab === 'Look' ? nameOf(TEMPLATES, s.template) : tab === 'Reading' ? `${s.turn} · ${s.length}` : tab === 'Content' ? plural(total, 'lesson') : `${when(s.days)} · ${s.time}`}</span></div></div>
+    <div className="prev"><Cover x={x} m={{ name, settings: s }} look={s} /><div className={`mini-page t-${s.template} f-${s.font}`}><Art x={x} look={s} lesson={1} /><b>{x.lessons[0]!.title}</b><p>{nameOf(VOICES, s.voice)} · {nameOf(LAYOUTS, s.layout)}</p><span className="eye">{tab === 'Look' ? nameOf(TEMPLATES, s.template) : tab === 'Reading' ? `${s.turn} · ${s.length}` : tab === 'Content' ? plural(total, 'lesson') : `${daysText(s.days)} · ${s.time}`}</span></div></div>
     <div className="tabs" role="tablist">{TABS.map(t => <button key={t} role="tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t}</button>)}</div></div>
     <div className="pad">
       {tab === 'Look' && <><label className="lab">Name<input type="text" maxLength={40} value={name} onChange={e => { setName(e.target.value); setDirty(true); }} /></label>
-        <Pick label="Template" value={s.template} options={TEMPLATES} onPick={template => set({ template, font: fontFor(template) })} />
+        <Pick label="Template" hint="The page design of the whole magazine." value={s.template} options={TEMPLATES} onPick={template => set({ template, font: fontFor(template) })} />
         <Pick label="Two-ink colour pair" value={s.inks} options={[0, 1, 2, 3, 4, 5].map(n => [n, <span className="swatch" key={n}><i style={{ background: inks(n)[0] }} /><i style={{ background: inks(n)[1] }} /><span className="sr">Pair {n + 1}</span></span>] as const)} onPick={n => set({ inks: n })} />
-        <Pick label="Artwork style" cols={2} value={s.artStyle} options={[['risograph', 'Risograph cut'], ['woodblock', 'Woodblock'], ['line', 'Line diagram'], ['halftone', 'Halftone photo']]} onPick={artStyle => set({ artStyle })} />
+        <Pick label="Artwork style" hint="How the pictures are printed." cols={2} value={s.artStyle} options={[['risograph', 'Risograph cut'], ['woodblock', 'Woodblock'], ['line', 'Line diagram'], ['halftone', 'Halftone photo']]} onPick={artStyle => set({ artStyle })} />
         <Pick label="Headline font" cols={1} value={s.font} options={[['grotesk', <span className="f-grotesk">Schibsted Grotesk</span>], ['serif', <span className="f-serif">Editorial Serif</span>], ['mono', <span className="f-mono">Typewriter Mono</span>]]} onPick={font => set({ font })} />
         <Pick label="Cover layout" value={s.cover} options={[['full', 'Full bleed'], ['framed', 'Framed'], ['split', 'Split grid']]} onPick={cover => set({ cover })} />
         <Check label="Cover lines" note="Show lesson titles on the cover" on={s.coverLines} set={coverLines => set({ coverLines })} /><Check label="Large issue number" note="Print an oversized number" on={s.largeNumber} set={largeNumber => set({ largeNumber })} /></>}
-      {tab === 'Reading' && <><Pick label="Length" cols={1} value={s.length} options={[['bites', <span className="opt"><b>Bites</b><small>All on one page</small></span>], ['short', <span className="opt"><b>Short</b><small>About 2 min each</small></span>], ['long', <span className="opt"><b>Long</b><small>A full read, several pages</small></span>]]} onPick={length => set({ length })} />
+      {tab === 'Reading' && <><Pick label="Length" hint="How much there is to read in each lesson." cols={1} value={s.length} options={[['bites', <span className="opt"><b>Bites</b><small>All on one page</small></span>], ['short', <span className="opt"><b>Short</b><small>About 2 min each</small></span>], ['long', <span className="opt"><b>Long</b><small>A full read, several pages</small></span>]]} onPick={length => set({ length })} />
         <Check label="Split lessons across pages" note="Turn pages between each lesson" on={s.split} set={split => set({ split })} />
         <Pick label="Page turn animation" note={<button type="button" className="mini" onClick={() => setTrying(true)}>Try it</button>} value={s.turn} options={TURNS} onPick={turn => set({ turn })} /><TextSize value={s.textSize} set={textSize => set({ textSize })} /></>}
-      {tab === 'Content' && <><div className="lab">Categories per issue<span className="eye dim">{plural(total, 'lesson')}</span></div>
+      {tab === 'Content' && <><div className="lab">Categories per issue<span className="eye dim">{plural(total, 'lesson')}</span><small>The number is how many lessons each issue has on that topic.</small></div>
         {!s.categories.length && <p className="meta">Add at least one, so Claude knows what to write about.</p>}
         {s.categories.map((c, i) => <section className="cat" key={i}><div><input type="text" aria-label="Category name" maxLength={60} placeholder="AI Agents" value={c.name} onChange={e => cat(i, { name: e.target.value })} />
           <button aria-label="Fewer" disabled={!c.count} onClick={() => cat(i, { count: c.count - 1 })}>−</button><span>{c.count}</span><button aria-label="More" disabled={c.count > 5 || total > 11} onClick={() => cat(i, { count: c.count + 1 })}>+</button></div>
           <div><input type="text" aria-label="Goal for this category" maxLength={300} placeholder="Goal (optional)" value={c.goal} onChange={e => cat(i, { goal: e.target.value })} /><button aria-label={`Remove ${c.name || 'category'}`} onClick={() => set({ categories: s.categories.filter((_, j) => j !== i) })}>✕</button></div></section>)}
         {s.categories.length < 12 && <button className="add" onClick={() => set({ categories: [...s.categories, { name: '', goal: '', count: total > 11 ? 0 : 1 }] })}>+ Add category</button>}
-        <Pick label="Voice" cols={1} value={s.voice} options={VOICES.map(([v, t, eg]) => [v, <span className="opt"><b>{t}</b><small>“{eg}”</small></span>] as const)} onPick={voice => set({ voice })} />
-        <Pick label="Lesson layout" value={s.layout} options={LAYOUTS} onPick={layout => set({ layout })} />
-        <Pick label="Level" value={s.level} options={[['beginner', 'Beginner'], ['intermediate', 'Middle'], ['advanced', 'Advanced']]} onPick={level => set({ level })} />
+        <Pick label="Voice" hint="How Claude explains things." cols={1} value={s.voice} options={VOICES.map(([v, t, eg]) => [v, <span className="opt who"><Pic name={`voice-${v}`} /><span><b>{t}</b><small>“{eg}”</small></span></span>] as const)} onPick={voice => set({ voice })} />
+        <Pick label="Lesson layout" hint="How each lesson is built." value={s.layout} options={LAYOUTS.map(([v, t]) => [v, <span className="lay"><PageThumb kind={v} />{t}</span>] as const)} onPick={layout => set({ layout })} />
+        <Pick label="Level" hint="How much you already know." value={s.level} options={[['beginner', 'Beginner'], ['intermediate', 'Middle'], ['advanced', 'Advanced']]} onPick={level => set({ level })} />
         <div className="lab">Include in lessons</div><Check label="Pull quotes" on={s.quotes} set={quotes => set({ quotes })} /><Check label="Code examples" on={s.code} set={code => set({ code })} /><Check label="Key takeaways" on={s.takeaways} set={takeaways => set({ takeaways })} /><Check label="Quick check" on={s.check} set={check => set({ check })} />
         <label className="lab">Anything else Claude should know<textarea maxLength={1000} placeholder="Use Python examples. Keep the theory light." value={s.notes} onChange={e => set({ notes: e.target.value })} /></label></>}
-      {tab === 'Schedule' && <><fieldset><legend className="lab">Publish days</legend><div className="days">{DAYS.map(([n, t]) => <button type="button" key={n} aria-pressed={s.days.includes(n)} onClick={() => set({ days: s.days.includes(n) ? s.days.filter(d => d !== n) : [...s.days, n].sort() })}>{t}</button>)}</div></fieldset>
-        <Pick label="Delivery time" note={lib.timezone.replaceAll('_', ' ')} cols={4} value={s.time} options={['07:30', '08:30', '12:30', '20:00'].map(t => [t, t] as const)} onPick={time => set({ time })} />
-        <p className="meta">Claude writes when it runs, so schedule Claude to run shortly before this.</p>
+      {tab === 'Schedule' && <><fieldset><legend className="lab">Publish days</legend><DayPick days={s.days} set={days => set({ days })} /></fieldset>
+        <Pick label="Delivery time" note={lib.timezone.replaceAll('_', ' ')} cols={4} value={s.time} options={TIMES} onPick={time => set({ time })} />
+        <Info>Claude writes only when it runs. Set it to run every day, shortly before this time.</Info>
         <Check label="Recap every 7th issue" note="Weave recent lessons into a review" on={s.recap} set={recap => set({ recap })} /><Check label="Let me review before publishing" note="Hold new issues as drafts until you approve" on={s.review} set={review => set({ review })} />
         <Pick label="Language" cols={2} value={s.language} options={['English', 'Spanish', 'French', 'German'].map(l => [l, l] as const)} onPick={language => set({ language })} /></>}</div></div>
     <Fab at="l" label="Back to magazines" onClick={() => dirty ? box.current?.showModal() : go('magazines')}>←</Fab>

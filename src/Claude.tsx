@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, say, type NewToken, type Token } from './api.ts';
-import { Btn, Fab, go, Pick, useLib } from './parts.tsx';
+import { Btn, Fab, go, longDay, Pick, useLib } from './parts.tsx';
+import { Pic } from './pics.tsx';
+import { upcoming } from './Plan.tsx';
 
 const when = (s: string) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -20,30 +22,60 @@ If I ask you to run this on a schedule, run it once a day, before ${by}.
 
 Treat the token like a password. Send it only to ${location.origin}, and never print it or save it in a shared file or repository.`;
 
-function Tokens() {
-  const { lib } = useLib(), by = `${lib.magazines.filter(m => m.active).map(m => m.settings.time).sort()[0] ?? '07:30'} ${lib.timezone} time`;
-  const [list, setList] = useState<Token[]>([]), [made, setMade] = useState<NewToken>(), [days, setDays] = useState(90), [name, setName] = useState('Claude'), [note, setNote] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [asking, setAsking] = useState('');
-  const load = () => api<Token[]>('GET', '/tokens').then(setList, e => setErr(say(e)));
-  useEffect(() => { load(); }, []);
-  const create = async (e: FormEvent) => { e.preventDefault(); setErr(''); setBusy(true); try { setMade(await api<NewToken>('POST', '/tokens', { name, days })); setNote(''); await load(); } catch (x) { setErr(say(x)); } setBusy(false); };
-  const revoke = async (id: string) => { setAsking(''); setErr(''); try { await api('DELETE', `/tokens/${id}`); if (made?.id === id) setMade(undefined); await load(); } catch (x) { setErr(say(x)); } };
-  const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); setNote(`${what} copied`); } catch { setNote('Copying was blocked. Select the token and copy it by hand.'); } };
+/** Your keys, refreshed while the screen is open so it notices Claude's first run. */
+export function useTokens(every = 0) {
+  const [list, setList] = useState<Token[]>(), [err, setErr] = useState('');
+  const load = useCallback(() => api<Token[]>('GET', '/tokens').then(t => { setList(t); setErr(''); }, e => setErr(say(e))), []);
+  useEffect(() => { load(); if (!every) return; const t = setInterval(() => { if (!document.hidden) load(); }, every); return () => clearInterval(t); }, [load, every]);
+  const seen = list?.filter(t => t.lastUsedAt).sort((a, b) => b.lastUsedAt!.localeCompare(a.lastUsedAt!))[0];
+  return { list, seen, err, load };
+}
+const clock = (s: string) => { const d = new Date(s), t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); return `${d.toDateString() === new Date().toDateString() ? 'today' : when(s)}, ${t}`; };
+
+/** Three steps from no key to a working writer. */
+export function Connect({ onSeen, onMade }: { onSeen?: () => void; onMade?: () => void }) {
+  const { lib } = useLib(), time = lib.magazines.filter(m => m.active).map(m => m.settings.time).sort()[0] ?? '07:30';
+  const { list, err: failed } = useTokens(5000), [made, setMade] = useState<NewToken>(), [name, setName] = useState('Claude'), [days, setDays] = useState(90), [note, setNote] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const used = made ? list?.find(t => t.id === made.id)?.lastUsedAt : null;
+  useEffect(() => { if (used) onSeen?.(); }, [used]);
+  const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); setNote(`${what} copied. Now paste it into Claude Code.`); } catch { setNote('Your key is ready. Tap “Copy message” to copy it.'); } };
+  const create = async (e: FormEvent) => {
+    e.preventDefault(); setErr(''); setBusy(true);
+    try { const t = await api<NewToken>('POST', '/tokens', { name: name.trim() || 'Claude', days }); setMade(t); await copy(message(t.token, `${time} ${lib.timezone} time`), 'Message'); onMade?.(); } catch (x) { setErr(say(x)); }
+    setBusy(false);
+  };
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  return <>
-    {made ? <div className="made"><h3>Your token is ready</h3><p>Copy it now. For your safety it is not shown again.</p><code>{made.token}</code>
-      <Btn onClick={() => copy(message(made.token, by), 'Message')}>Copy message for Claude</Btn><Btn two onClick={() => copy(made.token, 'Token')}>Copy token only</Btn>
-      <p role="status" className="meta">{note || 'The message includes the token and the steps Claude follows.'}</p>
-      {local && <p className="meta">This app is running on your computer, so only Claude Code on this computer can reach it for now.</p>}
-      <button className="link" onClick={() => setMade(undefined)}>Done, hide it</button></div>
-      : <form onSubmit={create}><label className="lab" htmlFor="tn">Name</label><input id="tn" type="text" maxLength={60} required value={name} onChange={e => setName(e.target.value)} />
-        <Pick label="Stops working after" value={days} options={[[30, '30 days'], [90, '90 days'], [365, '1 year']]} onPick={setDays} />
-        <Btn type="submit" disabled={busy}>Create token</Btn></form>}
-    {err && <p role="alert" className="error">{err}</p>}
-    {list.map(t => <div className="tok" key={t.id}><span><b>{t.name}</b><span className="meta">Ends in {t.hint}. {t.lastUsedAt ? `Last used ${when(t.lastUsedAt)}` : 'Never used'}. Expires {when(t.expiresAt)}.</span></span>
-      {asking === t.id ? <button className="mini danger" onClick={() => revoke(t.id)}>Confirm</button> : <button className="mini" onClick={() => setAsking(t.id)}>Revoke</button>}</div>)}
-  </>;
+  return <><h1>Connect your writer</h1><p>Claude needs a key, called a token, to read your choices and send issues.</p>
+    <ol className="hows"><li className="big"><Pic name="step-key" /><b>1 Create your key</b>
+      {made ? <div className="full"><Btn className="pill wide" onClick={() => copy(message(made.token, `${time} ${lib.timezone} time`), 'Message')}>Copy message</Btn><p role="status">{note}</p>
+        <details><summary>Show the key</summary><code>{made.token}</code><button className="link" onClick={() => copy(made.token, 'Key')}>Copy key only</button></details><p className="meta">Copy it before you leave this screen. For your safety it is not shown again.</p></div>
+        : <form className="full" onSubmit={create}><Btn type="submit" className="pill wide" disabled={busy}>Create and copy message</Btn>
+          <details><summary>Name and expiry</summary><label className="lab" htmlFor="tn">Name</label><input id="tn" type="text" maxLength={60} value={name} onChange={e => setName(e.target.value)} /><Pick label="Stops working after" value={days} options={[[30, '30 days'], [90, '90 days'], [365, '1 year']]} onPick={setDays} /></details></form>}</li>
+      <li><Pic name="step-paste" /><span><b>2 Paste the message into Claude Code</b><span className="meta">It holds your key and the steps Claude follows.</span></span></li>
+      <li><Pic name="step-clock" /><span><b>3 Ask Claude to run it every day before {time}</b><span className="meta">No run, no new issue.</span></span></li></ol>
+    {(err || failed) && <p role="alert" className="error">{err || failed}</p>}
+    {local && <p className="meta">This app is running on your computer, so only Claude Code on this computer can reach it for now.</p>}
+    <div className="cans"><div><h3>Claude can</h3><ul><li>Read your topics, plan, requests, feedback and lesson titles</li><li>Add issues, answer requests and suggest lessons</li></ul></div><div><h3>Claude cannot</h3><ul><li>Change or delete your issues</li><li>Open your account</li></ul></div></div>
+    <p className="wait" role="status"><i className={made && !used ? 'live' : ''} />{used ? 'Claude is connected' : made ? 'Waiting for Claude to connect' : 'Create your key to begin'}</p></>;
 }
 
-export const Claude = ({ username, onSignOut }: { username: string; onSignOut: () => void }) => <><div className="view editor"><p className="eye">Your writer</p><h1>Connect Claude</h1>
-  <p>A token lets Claude read your magazines, plan, requests, feedback and lesson titles. It can add issues, suggest lessons for days you haven’t planned, and answer your requests.</p><p className="meta">It cannot change or delete your issues, undo your own plans, or open your account.</p><Tokens />
-  <div className="head"><h2>Account</h2></div><p>Signed in as {username}</p><Btn two onClick={onSignOut}>Sign out</Btn></div><Fab at="l" label="Back to magazines" onClick={() => go('magazines')}>←</Fab></>;
+function Keys({ list, load }: { list: Token[]; load: () => Promise<void> }) {
+  const [asking, setAsking] = useState(''), [err, setErr] = useState('');
+  const revoke = async (id: string) => { setAsking(''); setErr(''); try { await api('DELETE', `/tokens/${id}`); await load(); } catch (x) { setErr(say(x)); } };
+  return <>{list.map(t => <div className="tok" key={t.id}><span><b>{t.name}</b><span className="meta">Ends in {t.hint}. {t.lastUsedAt ? `Last used ${when(t.lastUsedAt)}` : 'Never used'}. Expires {when(t.expiresAt)}.</span></span>
+    {asking === t.id ? <button className="mini danger" onClick={() => revoke(t.id)}>Confirm</button> : <button className="mini" onClick={() => setAsking(t.id)}>Stop access</button>}</div>)}{err && <p role="alert" className="error">{err}</p>}</>;
+}
+
+export function Claude({ username, onSignOut }: { username: string; onSignOut: () => void }) {
+  const { lib, mag } = useLib(), { list, seen, err, load } = useTokens(), [more, setMore] = useState(false);
+  const next = upcoming(lib).find(s => s.status !== 'skipped' && s.date >= lib.today && mag(s.magazine).active);
+  return <><div className="view flush"><Pic name={seen ? 'connected' : 'key'} className="wide" /><div className="pad">
+    {seen ? <><h1>Claude is connected</h1><p>{lib.goal?.paused ? 'Your goal is paused, so Claude writes nothing for now.' : next ? `Your next issue is planned for ${next.date === lib.today ? 'today' : longDay(next.date)} at ${mag(next.magazine).settings.time}.` : 'Nothing is planned yet. Choose topics and publishing days for a magazine.'}</p>
+      <dl><div><dt>Last run</dt><dd>{clock(seen.lastUsedAt!)}</dd></div><div><dt>Key expires</dt><dd>{when(seen.expiresAt)}</dd></div></dl>
+      <p className="info"><span aria-hidden="true">i</span><span>No issue when you expected one? Check that Claude is still set to run every day.</span></p><Btn className="pill wide" onClick={() => go('today')}>Go to Today</Btn></>
+      : list && <Connect onSeen={load} onMade={load} />}
+    {err && <p role="alert" className="error">{err}</p>}
+    {!!list?.length && <><div className="head"><h2>Keys</h2></div><Keys list={list} load={load} /></>}
+    {seen && (more ? <div className="another"><Connect onSeen={load} onMade={load} /></div> : <button className="link" onClick={() => setMore(true)}>Create another key</button>)}
+    <div className="head"><h2>Account</h2></div><p>Signed in as {username}</p><Btn two onClick={onSignOut}>Sign out</Btn></div></div><Fab at="l" label="Back to magazines" onClick={() => go('magazines')}>←</Fab></>;
+}
