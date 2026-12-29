@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Summary } from './api.ts';
 import { useTokens } from './Claude.tsx';
 import { Art, Btn, Cover, Fab, go, inks, lookOf, minutes, monthName, plural, Progress, readHash, readLabel, shortDay, status, titleOf, sampleLook, useLib, vars } from './parts.tsx';
+import { Install } from './Install.tsx';
 import { Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
 import { daysText } from './Setup.tsx';
@@ -34,7 +35,7 @@ export function Today() {
     {!x ? !drafts[0] && <Start /> : <><button className="plainbtn" onClick={() => open(x)} aria-label={`Open ${titleOf(x)}`}><Cover x={x} m={mag(x.magazine)} /></button>
       <Progress of={x.lessons.length} on={j => x.lessons[j]!.read} /><Btn onClick={() => go(readHash(x))}>{readLabel(x)}<span aria-hidden="true">→</span></Btn>
       {out.length > 1 && <><div className="head"><h2>Recent</h2><button className="link" onClick={() => go('issues')}>See all</button></div>
-        <div className="strip">{out.slice(1, 9).map(o => <button key={o.id} onClick={() => open(o)} aria-label={`Open ${titleOf(o)}`}><Cover x={o} m={mag(o.magazine)} /></button>)}</div></>}</>}</div>;
+        <div className="strip">{out.slice(1, 9).map(o => <button key={o.id} onClick={() => open(o)} aria-label={`Open ${titleOf(o)}`}><Cover x={o} m={mag(o.magazine)} /></button>)}</div></>}</>}<Install /></div>;
 }
 
 function Stand({ list }: { list: Summary[] }) {

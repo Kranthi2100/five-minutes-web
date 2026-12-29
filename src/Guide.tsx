@@ -1,15 +1,18 @@
 import { Btn, Fab, go } from './parts.tsx';
 import { Pic } from './pics.tsx';
 
+import { INSTALL } from './Install.tsx';
+
 const WORDS = [['magazine', 'Magazine', 'a set of topics with its own look and schedule.'], ['issue', 'Issue', 'one edition, with a few short lessons.'], ['lesson', 'Lesson', 'one idea, about two minutes to read.'], ['plan', 'Plan', 'what is coming next. Change or skip any day.'], ['token', 'Token', 'the key that lets Claude write for you.']] as const;
 const ASKED = [
   ['Why is there no new issue today?', 'Claude writes only when it runs. Check that Claude is still set to run every day, that today is one of your publishing days, and that your key has not expired.', 'claude', 'See Claude’s last run'],
   ['How do I ask for a topic?', 'Open Plan and type it under “Ask for anything”. Claude answers on its next run. To get a topic in every issue, add it to a magazine instead.', 'plan', 'Open Plan'],
   ['Can I stop for a while?', 'Yes. Open Magazines and tap Active to pause a magazine. Nothing is deleted, and you can start again whenever you like.', 'magazines', 'Open Magazines'],
   ['Is my token safe?', 'It lets Claude read your topics, plan, requests, feedback and lesson titles, and add issues. It cannot open your account or delete anything you have. Treat it like a password, and stop access if it gets out.', 'claude', 'Manage access'],
+  ['Can I use it like an app?', INSTALL, '', ''],
 ] as const;
 
 export const Guide = () => <><div className="view editor"><h1>How Five Minutes works</h1><Pic name="loop" className="framed" alt="A loop: you choose topics, Claude writes, you read, and it starts again" />
   <div className="head"><h2>In pictures</h2></div>{WORDS.map(([p, w, about]) => <div className="word" key={p}><Pic name={p} /><p><b>{w}:</b> {about}</p></div>)}
-  <div className="head"><h2>Common questions</h2></div>{ASKED.map(([q, a, to, label]) => <details className="faq" key={q}><summary>{q}</summary><p>{a}</p><button className="link" onClick={() => go(to)}>{label}</button></details>)}
+  <div className="head"><h2>Common questions</h2></div>{ASKED.map(([q, a, to, label]) => <details className="faq" key={q}><summary>{q}</summary><p>{a}</p>{to && <button className="link" onClick={() => go(to)}>{label}</button>}</details>)}
   <Btn two onClick={() => go('setup/1')}>Go through setup again</Btn></div><Fab at="l" label="Back to Today" onClick={() => go('today')}>←</Fab></>;
