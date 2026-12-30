@@ -76,7 +76,7 @@ function When({ s, save, busy, zone }: { s: Settings; save: (x: Partial<Settings
 }
 
 export function Setup({ step }: { step: number }) {
-  const { lib, act } = useLib(), m = lib.magazines[0]!, s = m.settings, [busy, setBusy] = useState(false);
+  const { lib, act } = useLib(), m = lib.magazines.find(x => x.active) ?? lib.magazines[0]!, s = m.settings, [busy, setBusy] = useState(false);
   const save = async (x: Partial<Settings>) => {
     setBusy(true);
     const ok = await act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...s, ...x } });

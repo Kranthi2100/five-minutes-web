@@ -10,11 +10,14 @@ export type Settings = {
   categories: { name: string; goal: string; count: number }[]; voice: string; layout: string; quotes: boolean; code: boolean; takeaways: boolean; check: boolean; level: string; notes: string;
   days: number[]; time: string; recap: boolean; review: boolean; language: string;
 };
-export type Magazine = { id: string; name: string; active: boolean; settings: Settings };
+export type Group = 'style' | 'turn' | 'length' | 'voice' | 'textSize' | 'level' | 'language';
+/** Settings shared by every magazine that has not changed them. */
+export type Usual = Pick<Settings, 'template' | 'font' | 'cover' | 'turn' | 'length' | 'voice' | 'textSize' | 'level' | 'language'>;
+export type Magazine = { id: string; name: string; active: boolean; catalog: string | null; settings: Settings };
 export type PlanLesson = { title: string; category: string; voice?: string; layout?: string; notes: string };
 export type Plan = { id: string; magazine: string; date: string; status: 'planned' | 'skipped'; byOwner: boolean; data: { lessons: PlanLesson[]; length?: string; template?: string } };
 export type Goal = { title: string; start: string; days: number; paused: boolean };
-export type Lib = { timezone: string; goal: Goal | null; today: string; magazines: Magazine[]; issues: Summary[]; plans: Plan[]; requests: { id: string; text: string; reply: string | null; done: boolean }[] };
+export type Lib = { timezone: string; goal: Goal | null; today: string; usual: Usual; magazines: Magazine[]; issues: Summary[]; plans: Plan[]; requests: { id: string; text: string; reply: string | null; done: boolean }[] };
 export type Token = { id: string; name: string; hint: string; createdAt: string; expiresAt: string; lastUsedAt: string | null };
 export type NewToken = { id: string; name: string; token: string; expiresAt: string };
 

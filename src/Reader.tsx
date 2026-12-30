@@ -33,17 +33,18 @@ function End({ x, next, feel, feedback, saved, onSave, onFeedback, onClose }: En
     <div className="pair"><Btn two aria-pressed={saved} onClick={onSave}>{saved ? 'Saved ✓' : 'Save issue'}</Btn><Btn two onClick={onClose}>Close</Btn></div></div>;
 }
 
-function Sheet({ x, look, onLook, onWhole, onAsk, onClose }: { x: Issue; look: Settings; onLook: (l: Look) => void; onWhole: () => void; onAsk: (length: string) => void; onClose: () => void }) {
-  const box = useRef<HTMLDialogElement>(null), [want, setWant] = useState(x.length);
+function Sheet({ x, look, name, many, changed, onTry, onDrop, onSave, onAsk, onClose }: { x: Issue; look: Settings; name: string; many: boolean; changed: boolean; onTry: (l: Look) => void; onDrop: () => void; onSave: (all: boolean) => Promise<boolean>; onAsk: (length: string) => void; onClose: () => void }) {
+  const box = useRef<HTMLDialogElement>(null), [want, setWant] = useState(x.length), [all, setAll] = useState(false), [busy, setBusy] = useState(false);
   useEffect(() => { box.current?.showModal(); }, []);
-  return <dialog className="sheet" ref={box} onClose={onClose} onClick={e => { if (e.target === box.current) box.current?.close(); }}><div>
-    <div className="bar"><span><h2>Reading settings</h2><span className="eye">This issue only</span></span><button className="x" aria-label="Close" onClick={() => box.current?.close()}>✕</button></div>
+  return <dialog className="sheet" ref={box} onClose={() => { onDrop(); onClose(); }} onClick={e => { if (e.target === box.current) box.current?.close(); }}><div>
+    <div className="bar"><h2>Reading settings</h2><button className="x" aria-label="Close" onClick={() => box.current?.close()}>✕</button></div>
+    {many && <Pick label="Use this for" cols={2} value={all ? 1 : 0} options={[[0, `Only ${name}`], [1, 'All my magazines']]} onPick={v => setAll(v === 1)} />}
     <Pick label="Length" value={want} options={LENGTHS} onPick={setWant} />
     {want !== x.length && <p className="meta">A different length has to be written again. <button className="link in" onClick={() => { onAsk(want); box.current?.close(); }}>Ask Claude for a {want} version</button></p>}
-    <Pick label="Page turn animation" value={look.turn} options={TURNS} onPick={turn => onLook({ turn })} />
-    <TextSize value={look.textSize} set={textSize => onLook({ textSize })} />
-    <Pick label="Template" value={look.template} options={TEMPLATES} onPick={template => onLook({ template })} />
-    <button className="link red mid" onClick={() => { onWhole(); box.current?.close(); }}>Apply to the whole magazine</button></div></dialog>;
+    <Pick label="Page turn" value={look.turn} options={TURNS} onPick={turn => onTry({ turn })} />
+    <TextSize value={look.textSize} set={textSize => onTry({ textSize })} />
+    <Pick label="Style" value={look.template} options={TEMPLATES} onPick={template => onTry({ template })} />
+    <Btn className="pill wide keep" disabled={!changed || busy} onClick={async () => { setBusy(true); const ok = await onSave(all); setBusy(false); if (ok) box.current?.close(); }}>{changed ? 'Save' : 'Nothing changed'}</Btn></div></dialog>;
 }
 
 type Turn = { dir: 1 | -1; to: number };

@@ -2,17 +2,18 @@ import '@fontsource-variable/schibsted-grotesk/index.css';
 import './style.css';
 import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, ApiError, say, type Issue, type Lib, type Look, type Summary } from './api.ts';
+import { api, ApiError, say, type Issue, type Lib, type Group, type Look, type Summary } from './api.ts';
 import { Claude } from './Claude.tsx';
 import { Guide } from './Guide.tsx';
 import { Detail, Library as Shelf, Today } from './Issues.tsx';
 import { Customise, Magazines, Templates } from './Magazines.tsx';
-import { Btn, fontFor, go, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
+import { Btn, fontFor, go, sampleLook, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
 import { Editor, Plan } from './Plan.tsx';
 import { Pic } from './pics.tsx';
 import { Reader } from './Reader.tsx';
 import { HowItWorks, Setup } from './Setup.tsx';
 import { Studio, Style } from './Studio.tsx';
+import { Add, GROUPS, OneMagazine, OneSetting, Subscribe, UsualSettings } from './Subscribe.tsx';
 
 function useHash() {
   const [h, set] = useState(location.hash.slice(1));
@@ -46,13 +47,21 @@ function Reading({ x, lesson, onRead }: { x: Summary; lesson: number; onRead: (i
   const { lib, mag, act } = useLib(), [open, setOpen] = useState<Issue>(), [err, setErr] = useState(''), m = mag(x.magazine);
   useEffect(() => { let on = true; api<Issue>('GET', `/issues/${x.id}`).then(d => { if (on) setOpen(d); }, e => { if (on) setErr(say(e)); }); return () => { on = false; }; }, [x.id]);
   const close = useCallback(() => go('today'), []), read = useCallback((l: number[]) => onRead(x.id, l), [x.id, onRead]);
-  const next = lib.issues.find(i => i.id !== x.id && !i.draft && !isRead(i)), look = lookOf(x, m);
+  const next = lib.issues.find(i => i.id !== x.id && !i.draft && !isRead(i)), [trial, setTrial] = useState<Look>({}), look = { ...lookOf(x, m), ...trial, ...(trial.template && { font: fontFor(trial.template) }) };
+  // Reading settings belong to a magazine or to all of them, so a choice made earlier for this issue alone gives way.
+  const saveLook = async (all: boolean) => {
+    const { template, ...rest } = trial, set = { ...rest, ...(template && { template, font: fontFor(template), cover: sampleLook(template).cover }) };
+    const keep = Object.fromEntries(Object.entries(x.look).filter(([k]) => !(k in trial))), groups = Object.keys(trial).map(k => k === 'template' ? 'style' : k) as Group[];
+    const ok = (Object.keys(keep).length === Object.keys(x.look).length || await act('PUT', `/issues/${x.id}/look`, keep))
+      && await (all ? act('PUT', '/usual', { usual: { ...lib.usual, ...set }, everywhere: groups }) : act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...m.settings, ...set } }));
+    if (ok) setTrial({});
+    return ok;
+  };
   if (!open) return <div className="reader">{err && <div className="view"><p role="alert">{err}</p><Btn onClick={close}>Back</Btn></div>}</div>;
   return <Reader x={open} look={look} name={m.name} start={lesson} onRead={read} onClose={close}
     end={{ next: next && { x: next, m: mag(next.magazine) }, feel: x.feel, feedback: x.feedback, saved: x.saved, onSave: () => act('PUT', `/issues/${x.id}/saved`, { saved: !x.saved }), onFeedback: (feel, text) => act('PUT', `/issues/${x.id}/feedback`, { feel, text }) }}
     settings={{
-      onLook: (l: Look) => act('PUT', `/issues/${x.id}/look`, { ...x.look, ...l }),
-      onWhole: () => act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...m.settings, template: look.template, turn: look.turn, textSize: look.textSize, font: look.template === m.settings.template ? m.settings.font : fontFor(look.template) } }),
+      name: m.name, many: lib.magazines.length > 1, changed: Object.keys(trial).length > 0, onTry: l => setTrial({ ...trial, ...l }), onDrop: () => setTrial({}), onSave: saveLook,
       onAsk: length => act('POST', '/requests', { text: `Write a ${length} version of ${m.name} number ${x.number}, “${x.title || x.lessons[0]?.title}”`.slice(0, 500) }),
     }} />;
 }
@@ -78,10 +87,12 @@ function Library({ username, onSignOut }: { username: string; onSignOut: () => v
     : view === 'issue' && issue ? <Detail key={a} x={issue} />
     : view === 'setup' ? <Setup step={Math.min(4, Math.max(1, parseInt(a) || 1))} /> : view === 'guide' ? <Guide />
     : view === 'new' ? <Editor key="new" /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
-    : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} start={b} /> : view === 'style' && m ? <Style key={m.id} m={m} /> : view === 'claude' ? <Claude username={username} onSignOut={onSignOut} />
+    : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} start={b} from={c} /> : view === 'style' && m ? <Style key={m.id} s={m.settings} back={`studio/${m.id}`} onUse={async x => { if (await act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...m.settings, ...x } })) go(`studio/${m.id}`); }} /> : view === 'add' ? <Add /> : view === 'subscribe' ? <Subscribe key={a} id={a} />
+    : view === 'usual' ? (group(a) ? <OneSetting key={a} g={group(a)!} /> : <UsualSettings />) : view === 'magazine' && m ? (group(b) ? <OneSetting key={a + b} g={group(b)!} m={m} /> : <OneMagazine key={a} m={m} />) : view === 'claude' ? <Claude username={username} onSignOut={onSignOut} />
     : <>{at === 'library' ? <Shelf /> : view === 'plan' ? <Plan /> : view === 'magazines' ? <Magazines /> : at === 'studio' ? <Studio id={a} /> : <Today />}<Nav at={at} /></>;
   return <LibCtx value={ctx}>{screen}{toast}</LibCtx>;
 }
+const group = (g: string) => GROUPS.find(([k]) => k === g)?.[0];
 const hashKey = (a: string, b: string) => `${a}/${b}`;
 
 function App() {

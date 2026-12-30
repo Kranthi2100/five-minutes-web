@@ -3,37 +3,39 @@ import type { Magazine, Settings } from './api.ts';
 import { Art, Btn, Check, Cover, defaults, Fab, fontFor, go, inks, LAYOUTS, LENGTHS, Pick, plural, sampleLook, TEMPLATES, TextSize, TURNS, useLib, VOICES } from './parts.tsx';
 import { PageThumb, Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
+import { Face } from './Subscribe.tsx';
 import { DayPick, daysText, Info, TIMES } from './Setup.tsx';
 
 const nameOf = (list: readonly (readonly [string, string, ...unknown[]])[], v: string) => list.find(o => o[0] === v)?.[1] ?? v;
 const demo = (length = 'short') => ({ ...sampleIssue(length), number: 12 });
 
 export function Magazines() {
-  const { lib, act } = useLib();
-  return <div className="view edge"><button className="link pad0" onClick={() => go('studio')}>← Studio</button><div className="bar pad0"><h1>My Magazines</h1><span className="eye dim">{lib.magazines.filter(m => m.active).length} active</span></div>
-    {lib.magazines.map(m => { const s = m.settings, latest = lib.issues.find(i => i.magazine === m.id); return <section key={m.id} className={`mag ${m.active ? '' : 'off'}`} style={{ background: inks(s.inks)[0] }}>
-      <div><Art x={latest ?? { art: 0 }} look={s} /><span><span className="eye">{daysText(s.days)} · {s.categories.filter(c => c.count).map(c => c.name).join(', ') || 'No categories yet'} · {s.length}</span><h2>{m.name}</h2><small>Template: {nameOf(TEMPLATES, s.template)}</small></span></div>
-      <div><button className="white" onClick={() => go(`customise/${m.id}`)}>Customise</button><button aria-pressed={m.active} onClick={() => act('PUT', `/magazines/${m.id}`, { ...m, id: undefined, active: !m.active })}>{m.active ? 'Active' : 'Paused'}</button></div></section>; })}
-    <div className="pad0"><Btn className="pill wide" onClick={() => go('templates')}>+ New magazine</Btn></div></div>;
+  const { lib } = useLib(), on = lib.magazines.filter(m => m.active), off = lib.magazines.filter(m => !m.active);
+  const row = (m: Magazine) => <button key={m.id} className="set pic1" onClick={() => go(`magazine/${m.id}`)}><Face m={m} /><span><b>{m.name}</b><small>{m.active ? `${daysText(m.settings.days)} · ${m.settings.categories.filter(c => c.count).map(c => c.name).join(', ') || 'No topics yet'}` : 'Subscribe again at any time'}</small></span><span aria-hidden="true">→</span></button>;
+  return <><div className="view editor titled"><h1>My magazines</h1><p className="meta">{on.length ? `You subscribe to ${on.length}.` : 'You have no magazines right now.'}</p><div className="rows">{on.map(row)}</div>
+    <Btn className="pill wide" onClick={() => go('add')}>+ Add a magazine</Btn>
+    {lib.magazines.length > 1 && <Btn two className="pill wide" onClick={() => go('usual')}>My usual settings</Btn>}
+    {off.length > 0 && <><div className="head"><h2>Unsubscribed</h2></div><div className="rows">{off.map(row)}</div></>}</div>
+    <Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab></>;
 }
 
 export function Templates() {
-  const { act, lib } = useLib(), [sample, setSample] = useState('');
+  const { act, lib } = useLib(), { turn, voice, textSize, level, language } = lib.usual, [sample, setSample] = useState('');
   const use = async (template: string) => {
-    const ok = await act('POST', '/magazines', { name: `New ${nameOf(TEMPLATES, template)}`, settings: sampleLook(template) });
-    if (ok) go(`customise/newest`);
+    const ok = await act('POST', '/magazines', { name: `New ${nameOf(TEMPLATES, template)}`, settings: { ...sampleLook(template), turn, voice, textSize, level, language } });
+    if (ok) go('customise/newest/Content/m');
   };
   const look = sample ? sampleLook(sample) : null;
   return <><div className="view editor"><p className="eye">{TEMPLATES.length} templates</p><h1>Choose a template</h1>
     {TEMPLATES.map(([t, name, about]) => { const s = sampleLook(t), x = { ...demo(s.length), inks: s.inks }; return <section className="tpl" key={t}><div><Cover x={x} m={{ name: 'Sample', settings: s }} look={s} /><div className={`mini-page t-${t} f-${s.font}`}><Art x={x} look={s} lesson={1} /><b>{x.lessons[0]!.title}</b><p>{x.lessons[0]!.body}</p></div></div>
       <h2>{name}</h2><p className="meta">{about}</p><div className="two2"><button onClick={() => setSample(t)}>See a sample</button><button className="red" onClick={() => use(t)}>Use this</button></div></section>; })}</div>
-    <Fab at="l" label="Back to magazines" onClick={() => go('magazines')}>←</Fab>
+    <Fab at="l" label="Back" onClick={() => go('add')}>←</Fab>
     {look && <Reader x={{ ...demo(look.length), inks: look.inks }} look={look} name="Sample" onRead={() => {}} onClose={() => setSample('')} sample={<Btn className="pill" onClick={() => use(sample)}>Use this template →</Btn>} />}</>;
 }
 
 const TABS = ['Look', 'Reading', 'Content', 'Schedule'] as const;
-export function Customise({ m, start }: { m: Magazine; start?: string }) {
-  const { lib, act } = useLib(), [s, setS] = useState(m.settings), [name, setName] = useState(m.name), [tab, setTab] = useState<typeof TABS[number]>(TABS.find(t => t === start) ?? 'Look'), back = start ? `studio/${m.id}` : 'magazines', [dirty, setDirty] = useState(false), [trying, setTrying] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLDialogElement>(null);
+export function Customise({ m, start, from }: { m: Magazine; start?: string; from?: string }) {
+  const { lib, act } = useLib(), [s, setS] = useState(m.settings), [name, setName] = useState(m.name), [tab, setTab] = useState<typeof TABS[number]>(TABS.find(t => t === start) ?? 'Look'), back = from ? `magazine/${m.id}` : start ? `studio/${m.id}` : 'magazines', [dirty, setDirty] = useState(false), [trying, setTrying] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLDialogElement>(null);
   const set = (x: Partial<Settings>) => { setS({ ...s, ...x }); setDirty(true); };
   const cat = (i: number, x: Partial<Settings['categories'][0]>) => set({ categories: s.categories.map((c, j) => i === j ? { ...c, ...x } : c) });
   const total = s.categories.reduce((n, c) => n + c.count, 0), latest = lib.issues.find(i => i.magazine === m.id), x = latest ? { ...latest, inks: s.inks } : { ...demo(), inks: s.inks };
