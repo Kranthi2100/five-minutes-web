@@ -11,7 +11,7 @@ export const creditLeft = (ai: { credit: number; used: number }) => Math.max(0, 
 /** How much of the included AI is used. Any use at all shows as at least a cent and a visible sliver. */
 export const Credit = ({ used, credit, label = 'AI used' }: { used: number; credit: number; label?: string }) => <div className="credit"><div className="bar low"><b>{label}</b><span>{dollars(used, true)} of {dollars(credit)}</span></div><progress max={credit} value={used && Math.max(used, credit / 60)} aria-label={label} /></div>;
 
-const EXAMPLES = ['Teach me why coffee smells so good', 'Make my lessons easier', 'Add a topic about space'];
+const EXAMPLES = ['Make me a magazine about space', 'A 7-day course on money basics', 'Teach me why coffee smells so good'];
 
 /** Talk to the app's own AI. It can write a lesson now, plan a day, or change how a magazine is written. */
 export function Chat() {
@@ -36,19 +36,22 @@ export function Chat() {
     if (d.kind === 'ask') return question(d, live);
     const x = d.kind === 'issue' ? lib.issues.find(i => i.id === d.id) : undefined;
     const [icon, title, about, label, to] = d.kind === 'issue' ? ['issue', d.label, x ? `${plural(x.lessons.length, 'lesson')}, ${minutes(x)} min` : 'New issue', 'Read', x ? `read/${d.id}/0` : 'library'] as const
-      : d.kind === 'plan' ? ['plan', d.label.replace(/\d{4}-\d\d-\d\d$/, longDay), 'Planned', 'Open', lib.plans.some(p => p.id === d.id) ? `plan/${d.id}` : 'plan'] as const : ['usual', d.label, 'Settings changed', 'Open', `magazine/${d.id}`] as const;
+      : d.kind === 'plan' ? ['plan', d.label.replace(/\d{4}-\d\d-\d\d$/, longDay), 'Planned', 'Open', lib.plans.some(p => p.id === d.id) ? `plan/${d.id}` : 'plan'] as const
+      : d.kind === 'made' ? ['magazine', d.label, 'New magazine', 'Open', `magazine/${d.id}`] as const
+      : d.kind === 'series' ? ['plan', d.label.replace(/\d{4}-\d\d-\d\d$/, longDay), 'Series planned', 'See it', 'plan'] as const
+      : ['usual', d.label, 'Settings changed', 'Open', `magazine/${d.id}`] as const;
     return <div className="didit" key={d.kind + d.id}><Glyph name={icon} /><span><b>{title}</b><small>{about}</small></span><button className="mini red" onClick={() => go(to)}>{label}</button></div>;
   };
   return <><div className="view chat titled" ref={box}><h1>Ask your AI</h1><p className="meta">{dollars(left)} of {dollars(lib.ai.credit)} left. <button className="link in" onClick={() => go('goal')}>{lib.goal ? `Goal: ${lib.goal.title}` : 'Set a goal'}</button></p>
     <div className="talk" role="log" aria-live="polite">
-      {list && !list.length && !wait && <div className="ai hello"><Glyph name="ask" /><p>Ask a question about anything you read. I can also write a lesson right now, plan a day, or change how your magazines are written. Messages are checked for harmful requests first.</p></div>}
+      {list && !list.length && !wait && <div className="ai hello"><Glyph name="ask" /><p>Tell me what you want to read about and I make the magazine for you. I can also plan a whole series over your coming days, write a lesson right now, or change how your magazines are written. Messages are checked for harmful requests first.</p></div>}
       {list?.map((m, i) => <div key={m.id} className={m.role === 'user' ? 'me' : 'ai'}><p>{m.text}</p>{m.did.map(d => card(d, i === list.length - 1 && !wait))}</div>)}
       {wait && <><div className="me"><p>{wait}</p></div><div className="ai typing"><i /><i /><i /><span className="sr">Your AI is working</span></div><p className="meta mid">Writing a lesson takes up to a minute.</p></>}
       {err && <p role="alert" className="error">{err}</p>}
       {!!list?.length && !wait && <button className="link mid" onClick={() => setAsking(true)}>Clear this chat</button>}</div></div>
     <form className="say" onSubmit={send}>{list && !list.length && !wait && !text && left >= LOW && <div className="eg">{EXAMPLES.map(t => <button type="button" key={t} onClick={() => { setText(t); field.current?.focus(); }}>{t}</button>)}</div>}
       {left < LOW ? <div className="saybox off"><span>Your included AI is used up.</span><button type="button" className="mini" onClick={() => go('writer')}>Use my own AI</button></div>
-        : <div className="saybox"><label className="sr" htmlFor="say">Your message</label><textarea id="say" ref={field} rows={1} maxLength={1000} placeholder="Ask for a lesson or a change" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e); }} /><button aria-label="Send" disabled={!text.trim() || !!wait}>↑</button></div>}</form>
+        : <div className="saybox"><label className="sr" htmlFor="say">Your message</label><textarea id="say" ref={field} rows={1} maxLength={1000} placeholder="Ask for a magazine or a lesson" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e); }} /><button aria-label="Send" disabled={!text.trim() || !!wait}>↑</button></div>}</form>
     <Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab>
     {asking && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setAsking(false)}><h2>Clear this chat?</h2><p>The messages are deleted. Issues and changes it made stay.</p><Btn onClick={async () => { setAsking(false); try { await api('DELETE', '/chat'); setList([]); } catch (x) { setErr(say(x)); } }}>Clear chat</Btn><Btn two onClick={() => setAsking(false)}>Cancel</Btn></dialog>}</>;
 }

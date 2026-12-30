@@ -25,7 +25,7 @@ export type Lib = { timezone: string; goal: Goal | null; today: string; backedUp
 /** The app's own AI. Money is in millionths of a dollar. `due` is what it should write now. */
 export type Ai = { on: boolean; writer: 'app' | 'own'; credit: number; used: number; due: { name: string; topics: string[] }[] };
 export type Ask = { kind: 'ask'; id: string; label: string; options: string[]; free: boolean };
-export type Did = { kind: 'issue' | 'plan' | 'magazine'; id: string; label: string } | Ask;
+export type Did = { kind: 'issue' | 'plan' | 'magazine' | 'made' | 'series'; id: string; label: string } | Ask;
 export type Said = { id: string; role: 'user' | 'assistant'; text: string; did: Did[] };
 export type Token = { id: string; name: string; hint: string; createdAt: string; expiresAt: string; lastUsedAt: string | null };
 export type NewToken = { id: string; name: string; token: string; expiresAt: string };

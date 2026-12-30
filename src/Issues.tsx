@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Summary } from './api.ts';
 import { useTokens } from './Writer.tsx';
-import { addDays, Art, Btn, Cover, Fab, go, home, Icon, isRead, longDay, lookOf, minutes, monthName, plural, readHash, readLabel, shortDay, status, stripDay, titleOf, sampleLook, useLib, vars } from './parts.tsx';
+import { addDays, Art, AskCta, Btn, Cover, Fab, go, home, Icon, isRead, longDay, lookOf, minutes, monthName, plural, readHash, readLabel, shortDay, status, stripDay, titleOf, sampleLook, useLib, vars } from './parts.tsx';
 import { Install } from './Install.tsx';
 import { Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
@@ -37,7 +37,8 @@ function usePull(box: React.RefObject<HTMLDivElement | null>, reload: () => unkn
     <Icon name="refresh" />{busy && <span role="status" className="sr">Checking for new issues</span>}</div>;
   return { on, mark };
 }
-const Empty = () => <div className="empty"><Pic name="issue" className="framed" /><h2>No issues yet</h2><p>Every issue your AI writes is kept here, so you can read it again or search it.</p><Btn onClick={() => go('today')}>See what’s left to set up</Btn></div>;
+const Empty = () => { const { lib } = useLib(); return <div className="empty"><Pic name="issue" className="framed" /><h2>No issues yet</h2><p>Every issue your AI writes is kept here, so you can read it again or search it.</p><Btn onClick={() => go('today')}>See what’s left to set up</Btn>
+  <AskCta lib={lib} title="Ask your AI for a magazine" about="It writes the first issue for you" /></div>; };
 
 /** Shown while the app's own AI writes, or when it could not. */
 function Writing({ big }: { big?: boolean }) {
@@ -116,7 +117,8 @@ export function Today() {
     {(made || days.length > 1) && <div className="topbar">{days.length > 1 ? <nav className="daybar" ref={strip} aria-label="Days">{days.map(([d]) => <button key={d} aria-current={d === (now || days[0]![0]) ? 'date' : undefined} onClick={() => jump(d)}>{d === lib.today ? 'Today' : d === addDays(lib.today, -1) ? 'Yesterday' : stripDay(d)}</button>)}</nav> : <b>Five Minutes</b>}{made && plus}</div>}
     {review}<Writing />{!review && !pen.busy && !pen.err && <Nudge />}
     <Hero key={days[0]![0]} day={days[0]![1]} />
-    {!made && <button className="bigplus" onClick={() => go('make')}><Icon name="plus" /><span><b>Make your own magazine</b><small>Type anything you want to read about</small></span></button>}
+    {!made && <><button className="bigplus" onClick={() => go('make')}><Icon name="plus" /><span><b>Make your own magazine</b><small>Type anything you want to read about</small></span></button>
+      <div className="pad0"><AskCta lib={lib} title="Or ask your AI to build it" about="Describe it and it picks the topics and the days" /></div></>}
     {days.slice(1).map(([d, list]) => <section className="day" key={d} data-date={d}><div className="dayhead"><h2>{dayName(d, lib.today)}</h2><span>{plural(list.length, 'issue')}</span></div><div className="row3">{list.map(x => <Tile key={x.id} x={x} to={readHash(x)} />)}</div></section>)}
     {all.length > days.length ? <button className="add" onClick={() => setMore(kept.more = more + DAYS)}>Show earlier days</button> : days.length > 1 && <button className="link mid" onClick={() => go('library')}>See everything in Library</button>}</div><Install /></>;
 }

@@ -1,5 +1,6 @@
 import { createContext, useContext, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Issue, Lib, Magazine, Settings, Summary } from './api.ts';
+import { Glyph } from './glyphs.tsx';
 
 export type Any = Summary | Issue;
 /** What the app's own AI is doing right now. */
@@ -45,6 +46,11 @@ export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 export const go = (to: string) => { location.hash = to; };
 /** Where Back goes: the list an issue was opened from, the main screen a settings page was opened from, and the list a planned issue was opened from. */
 export const home = { list: 'today', at: 'studio', plan: 'plan' };
+/** True when the chat can be opened: the app has an AI and this reader can still pay for an answer. */
+export const canAsk = (lib: Lib) => lib.ai.on && (lib.ai.writer === 'app' || lib.ai.credit - lib.ai.used >= 15_000);
+/** The button that sends someone to the chat to make something. Shown only where the chat can do it. */
+export const AskCta = ({ lib, title, about }: { lib: Lib; title: string; about: string }) => canAsk(lib)
+  ? <button className="line1 ask1" onClick={() => go('ask')}><Glyph name="ask" /><span><b>{title}</b><small>{about}</small></span><span aria-hidden="true">→</span></button> : null;
 export const lookOf = (x: Any, m: { settings: Settings }): Settings => ({ ...m.settings, ...x.look, ...(x.look.template && { font: fontFor(x.look.template) }), inks: x.inks });
 
 /** Artwork drawn from numbers: two inks, six compositions, four print styles, no image files. */

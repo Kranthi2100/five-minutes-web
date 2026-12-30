@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { Group, Lib, Magazine, Settings, Usual } from './api.ts';
-import { Art, Btn, Check, Cover, defaults, Fab, fontFor, go, home, LENGTHS, LEVELS, plural, sampleLook, TEMPLATES, TextSize, TURNS, useLib, VOICES } from './parts.tsx';
+import { Art, AskCta, Btn, Check, Cover, defaults, Fab, fontFor, go, home, LENGTHS, LEVELS, plural, sampleLook, TEMPLATES, TextSize, TURNS, useLib, VOICES } from './parts.tsx';
 import { How, KINDS, Ladder, nameOf, Options, type Kind } from './Choices.tsx';
 import { Pic } from './pics.tsx';
 import { Glyph } from './glyphs.tsx';
@@ -59,6 +59,7 @@ export function Make() {
     <label className="lab" htmlFor="topic">What do you want to read about?</label><input id="topic" type="text" maxLength={40} autoComplete="off" placeholder="Type anything" value={topic} onChange={e => setTopic(e.target.value)} />
     <div className="chips">{IDEAS.map(t => <button type="button" key={t} aria-pressed={t === name} onClick={() => setTopic(t)}>{t}</button>)}</div>
     <p className="meta">{app ? 'AI writes the first issue in about a minute.' : 'Your AI writes the first issue the next time it runs.'} You can change everything later.</p>
+    <AskCta lib={lib} title="Or describe it to your AI" about="Say what you want and it makes the whole magazine" />
     <button type="button" className="link mid" onClick={() => go('add')}>Or pick a ready-made one</button></form>
     <Fab at="l" label="Back" onClick={() => go(home.at)}>←</Fab><div className="dock mid"><Btn type="submit" form="make" disabled={!name || busy}>{busy ? 'Making it' : 'Make it'}</Btn></div></>;
 }
@@ -72,7 +73,8 @@ export function Add() {
     {kitLeft(lib) && <StarterCard />}
     <div className="shop">{READY.map(r => { const m = lib.magazines.find(x => x.catalog === r.id && x.active); return <section key={r.id}><button className="see" onClick={() => go(m ? `magazine/${m.id}` : `subscribe/${r.id}`)}><Pic name={r.pic} /><b>{r.name}</b><small>{r.line}</small></button>
       {m ? <button className="sub on" onClick={() => go(`magazine/${m.id}`)}>✓ Subscribed<span className="sr"> to {r.name}</span></button> : <button className="sub" disabled={!!busy} onClick={() => quick(r)}>{busy === r.id ? 'Adding' : 'Subscribe'}<span className="sr"> to {r.name}</span></button>}</section>; })}</div>
-    <button className="line1" onClick={() => go('make')}><span><b>Make your own</b><small>Pick any topics you like</small></span><span aria-hidden="true">+</span></button></div>
+    <button className="line1" onClick={() => go('make')}><span><b>Make your own</b><small>Pick any topics you like</small></span><span aria-hidden="true">+</span></button>
+    <AskCta lib={lib} title="Ask your AI for one" about="Describe it in your own words and it builds it" /></div>
     <Fab at="l" label="Back" onClick={() => go(home.at)}>←</Fab></>;
 }
 

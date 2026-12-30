@@ -301,6 +301,7 @@ input:not([type=range],[type=checkbox],[type=file]),textarea,.mini,.pick button,
 .member .stopped{color:#950707}
 
 /* The AI's tappable answers in the chat. */
+.ask1{background:var(--paper);border-color:var(--ink)}.pad0{padding:0 16px}
 .asked{margin-top:10px}.asked .eg{margin:0}.asked small{display:block;margin-top:6px;color:var(--mute);font-size:14px}
 .asked .eg button:disabled{opacity:.55}
 /* Pull the list down to look for new issues. */

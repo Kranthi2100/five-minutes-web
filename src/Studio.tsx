@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Magazine, Settings } from './api.ts';
 import { useTokens } from './Writer.tsx';
-import { Btn, FACTS, Fab, fontFor, go, longDay, plural, sampleLook, TEMPLATES, useLib } from './parts.tsx';
+import { AskCta, Btn, FACTS, Fab, fontFor, go, longDay, plural, sampleLook, TEMPLATES, useLib } from './parts.tsx';
 import { StylePage } from './samples.tsx';
 import { creditLeft, dollars } from './Chat.tsx';
 import { upcoming } from './Plan.tsx';
@@ -18,8 +18,9 @@ export function Studio() {
   return <div className="view studio"><div className="bar"><h1>Studio</h1><button className="link" onClick={() => go('guide')}>Guide</button></div>
     <div className="head"><h2>My magazines</h2></div>{on.length ? <div className="rows">{on.map(row)}</div> : <p>You have no magazines right now.</p>}
     <Btn two className="pill wide" onClick={() => go('make')}>+ Add a magazine</Btn>
+    <AskCta lib={lib} title="Or let your AI make one" about="Describe what you want to read about" />
     <div className="head"><h2>For all magazines</h2></div>
-    <button className="line1" onClick={() => go('ask')}><Glyph name="ask" /><span><b>Ask your AI</b><small>{lib.ai.on ? 'Get a lesson now, or change something' : waiting ? `${plural(waiting, 'request')} waiting` : lib.goal ? `Goal: ${lib.goal.title}` : 'One lesson, a change, or a goal'}</small></span><span aria-hidden="true">→</span></button>
+    <button className="line1" onClick={() => go('ask')}><Glyph name="ask" /><span><b>Ask your AI</b><small>{lib.ai.on ? 'Make a magazine, plan a series, or get a lesson now' : waiting ? `${plural(waiting, 'request')} waiting` : lib.goal ? `Goal: ${lib.goal.title}` : 'One lesson, a change, or a goal'}</small></span><span aria-hidden="true">→</span></button>
     <button className="line1" onClick={() => go('plan')}><Glyph name="plan" /><span><b>All upcoming issues</b><small>{next ? `${longDay(next.date)}, ${plural(next.data.lessons.length, 'lesson')}` : 'Nothing planned yet'}</small></span><span aria-hidden="true">→</span></button>
     <button className="line1" onClick={() => go('writer')}><Glyph name="writer" /><span><b>AI writer</b><small>{app ? `Five Minutes AI, ${dollars(creditLeft(lib.ai))} left` : !list ? ' ' : seen ? 'Your own AI, connected' : 'Not connected'}</small></span><span aria-hidden="true">→</span></button>
     {lib.magazines.length > 1 && <button className="line1" onClick={() => go('usual')}><Glyph name="usual" /><span><b>My usual settings</b><small>Change all your magazines at once</small></span><span aria-hidden="true">→</span></button>}
