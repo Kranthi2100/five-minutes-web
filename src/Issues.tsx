@@ -6,6 +6,7 @@ import { Install } from './Install.tsx';
 import { Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
 import { schedule, daysOf } from './Topics.tsx';
+import { kitLeft, StarterCard } from './Subscribe.tsx';
 
 const SAMPLE = sampleIssue('short');
 const Empty = () => <div className="empty"><Pic name="issue" className="framed" /><h2>No issues yet</h2><p>Every issue your AI writes is kept here, so you can read it again or search it.</p><Btn onClick={() => go('today')}>See what’s left to set up</Btn></div>;
@@ -33,18 +34,25 @@ function Start() {
     <p>{topics && days && !seen ? 'Connect your AI and your first issue appears here after it runs.' : left ? 'Finish these and your AI can write your first issue.' : soon ? `${soon.title} is written. It opens on ${shortDay(soon.date)} at ${new Date(soon.arrives).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: lib.timezone })}.` : app ? 'It is written when you open the app on your next publishing day.' : 'It appears here after your AI’s next run on a publishing day.'}</p>
     <ul className="todo">{rows.map(([ok, done, todo, label, to], i) => <li key={to}><span className={`tick ${ok ? 'on' : ''}`} aria-hidden="true">{ok && '✓'}</span><b>{ok ? done : todo}<span className="sr">{ok ? ', done' : ', not done'}</span></b>{!ok && <button className={`mini ${i === first ? 'red' : ''}`} onClick={() => go(to)}>{label}</button>}</li>)}</ul>
     {err && <p role="alert" className="error">{err}</p>}
+    {kitLeft(lib) && <StarterCard />}
     <button className="taste" onClick={() => setSample(true)}><Art x={{ art: 0 }} look={{ ...look, inks: 1 }} /><span><b>Read a sample issue</b><span className="meta">See what you will get</span></span><span aria-hidden="true">→</span></button>
     {sample && <Reader x={SAMPLE} look={look} name="Sample" onRead={() => {}} onClose={() => setSample(false)} sample={<Btn className="pill" onClick={() => setSample(false)}>Close the sample</Btn>} />}</>;
+}
+/** One gentle next step for someone new. Nothing arrives without a writer, so that comes first once topics are chosen. */
+function Nudge() {
+  const { lib } = useLib(), { list, seen } = useTokens(), own = lib.magazines.find(m => m.active && !m.catalog);
+  const [text, to] = own && !own.settings.categories.length && lib.issues.length < 6 ? ['Next: choose your own topics', 'setup/1'] : !(lib.ai.on && lib.ai.writer === 'app') && list && !seen ? ['Connect your AI to get new issues', 'writer'] : [];
+  return text ? <button className="note" onClick={() => go(to!)}><b>{text}</b><span aria-hidden="true">→</span></button> : null;
 }
 const open = (x: Summary) => go(`issue/${x.id}`);
 
 /** Today is the cover itself. Several issues on one day sit side by side. */
 export function Today() {
-  const { lib, mag } = useLib(), out = lib.issues.filter(x => !x.draft), drafts = lib.issues.filter(x => x.draft), day = out.filter(x => x.date === out[0]!.date), [at, setAt] = useState(0);
+  const { lib, mag, pen } = useLib(), out = lib.issues.filter(x => !x.draft), drafts = lib.issues.filter(x => x.draft), day = out.filter(x => x.date === out[0]!.date), [at, setAt] = useState(0);
   const review = drafts[0] && <button className="note" onClick={() => open(drafts[0]!)}><b>{plural(drafts.length, 'draft')} to review</b><span aria-hidden="true">→</span></button>;
   if (!out.length) return <div className="view"><div className="bar"><h1>Five Minutes</h1><button className="link" onClick={() => go('guide')}>Guide</button></div>{review || <Start />}<Install /></div>;
   const many = day.length > 1;
-  return <div className={`today ${many ? 'many' : ''}`}>{review}<Writing />{many && <p className="count"><b>{day[0]!.date === lib.today ? 'Today' : shortDay(day[0]!.date)}, {Math.min(at + 1, day.length)} of {day.length}</b><span className="dots" aria-hidden="true">{day.map((x, i) => <i key={x.id} className={i === at ? 'on' : ''} />)}</span></p>}
+  return <div className={`today ${many ? 'many' : ''}`}>{review}<Writing />{!review && !pen.busy && !pen.err && <Nudge />}{many && <p className="count"><b>{day[0]!.date === lib.today ? 'Today' : shortDay(day[0]!.date)}, {Math.min(at + 1, day.length)} of {day.length}</b><span className="dots" aria-hidden="true">{day.map((x, i) => <i key={x.id} className={i === at ? 'on' : ''} />)}</span></p>}
     <div className="covers" onScroll={e => { const r = e.currentTarget; setAt(Math.round(r.scrollLeft / (r.firstElementChild as HTMLElement).offsetWidth)); }}>{day.map(x => { const m = mag(x.magazine), look = lookOf(x, m); return <section key={x.id} className={`big t-${look.template} f-${look.font}`} style={vars(look.inks)}>
       <div className="bighead"><b>{m.name}</b><span>{!many && x.date !== lib.today && `${shortDay(x.date)} · `}No. {x.number}<button className="gear" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Icon name="gear" /></button></span></div><button className="bigart" tabIndex={-1} aria-hidden="true" onClick={() => go(readHash(x))}><Art x={x} look={look} /></button>
       <div className="bigfoot"><h1>{titleOf(x)}</h1><button className="link" onClick={() => open(x)}>{plural(x.lessons.length, 'lesson')}, {minutes(x)} min</button><Btn className="pill wide" onClick={() => go(readHash(x))}>{isRead(x) ? 'Read again' : x.lessons.some(o => o.read) ? 'Continue' : 'Read'}</Btn></div></section>; })}</div><Install /></div>;

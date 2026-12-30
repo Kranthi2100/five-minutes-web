@@ -17,7 +17,7 @@ function Card({ l }: { l: Lesson }) {
 }
 function Bite({ l }: { l: Lesson }) {
   const kind = l.kind === 'lesson' ? 'fact' : l.kind;
-  return <><p className="eye">{kind} · {l.topic}</p>{kind === 'quote' ? <><p className="big">“{l.quote}”</p><p>{l.title}</p></> : kind === 'question' ? <><h1>{l.question}</h1><Card l={l} /></>
+  return <><p className="eye">{l.topic !== 'Start here' && `${kind} · `}{l.topic}</p>{kind === 'quote' ? <><p className="big">“{l.quote}”</p><p>{l.title}</p></> : kind === 'question' ? <><h1>{l.question}</h1><Card l={l} /></>
     : <><h1>{l.title}</h1>{l.body && <Paras text={l.body} />}{l.code && <pre className="code">{l.code}</pre>}</>}</>;
 }
 

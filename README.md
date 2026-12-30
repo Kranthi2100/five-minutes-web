@@ -9,7 +9,7 @@ Needs Node 24 or newer. Start `five-minutes-api` first, then:
     npm ci
     npm run dev
 
-Open http://localhost:5173, and follow the four setup steps: topics, look, schedule, and connecting your AI. The illustrations are in `src/pics` and ship with the app, so it loads nothing from other sites.
+Open http://localhost:5173, and create a library. It starts with three magazines to read, and Today then leads to setup: topics, look, voice, schedule and who writes. The illustrations are in `src/pics` and ship with the app, so it loads nothing from other sites.
 
 ## Put it online
 

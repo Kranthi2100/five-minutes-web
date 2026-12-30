@@ -38,7 +38,8 @@ export const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 export const titleOf = (x: Any) => x.title || x.lessons[0]?.title || '';
 export const isRead = (x: Any) => x.lessons.every(l => l.read);
 export const nextLesson = (x: Any) => Math.max(0, x.lessons.findIndex(l => !l.read));
-export const minutes = (x: Any) => x.lessons.reduce((n, l) => n + l.minutes, 0);
+/** Tiny cards take seconds each, so they are counted together. */
+export const minutes = (x: Any) => x.length === 'bites' ? Math.ceil(x.lessons.length / 3) : x.lessons.reduce((n, l) => n + l.minutes, 0);
 export const status = (x: Any) => x.draft ? 'Draft' : isRead(x) ? 'Read' : x.lessons.some(l => l.read) ? 'Reading' : 'Unread';
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const go = (to: string) => { location.hash = to; };

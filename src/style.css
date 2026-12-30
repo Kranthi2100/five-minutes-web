@@ -284,3 +284,4 @@ input:not([type=range],[type=checkbox],[type=file]),textarea,.mini,.pick button,
 .writing.stop{justify-items:stretch;text-align:left;padding:16px;margin:16px;border-radius:var(--r);background:#fff3c4;border:1px solid #8a6d0066}
 @media (prefers-reduced-motion:reduce){.draw *,.typing i,.penning i{animation:none!important}}
 .facts dl div.r{border:0;padding:1px 0}
+.starter>.gly{flex:none}.titled>.starter{margin-bottom:16px}.kcov{display:block}

@@ -26,6 +26,12 @@ function useHash() {
 const NAV = [['today', 'Today'], ['library', 'Library'], ['studio', 'Studio']] as const;
 const Nav = ({ at }: { at: string }) => <nav className="nav">{NAV.map(([v, t]) => <button key={v} aria-current={at === v ? 'page' : undefined} onClick={() => go(v)}><Icon name={v} />{t}</button>)}</nav>;
 
+/** A new library starts with three magazines to read. If this fails, Today offers them again, so signing up still works. */
+async function welcome() {
+  go('today');
+  try { await api('PUT', '/profile', { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', goal: null }); await api('POST', '/starter', {}); } catch { /* Today shows the starter card */ }
+}
+
 function SignIn({ onDone }: { onDone: () => void }) {
   // An invite travels after the #, so it is never sent to the server in an address or kept in its logs.
   const [invite, setInvite] = useState(() => /^#join\/(inv_[\w-]{43})$/.exec(location.hash)?.[1] ?? '');
@@ -34,7 +40,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setBusy(true); setErr('');
     const f = new FormData(e.currentTarget);
-    try { await api('POST', fresh || invite ? '/account' : '/session', { username: f.get('username'), password: f.get('password'), ...(invite ? { code: invite } : fresh && coded && { code: f.get('code') }) }); if (fresh || invite) go('setup/1'); onDone(); } catch (x) { setErr(say(x)); setBusy(false); }
+    try { await api('POST', fresh || invite ? '/account' : '/session', { username: f.get('username'), password: f.get('password'), ...(invite ? { code: invite } : fresh && coded && { code: f.get('code') }) }); if (fresh || invite) await welcome(); onDone(); } catch (x) { setErr(say(x)); setBusy(false); }
   };
   if (fresh === undefined) return null;
   if (invite && !fresh) return <div className="view flush"><Pic name="languages" className="tall" /><form className="pad" onSubmit={submit}><h1 className="t32">You are invited</h1><p>Create your own library. Only you can sign in to it, though the person who runs this server can see what is stored on it.</p>
@@ -45,7 +51,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
   if (page === 'how') return <HowItWorks onBack={() => setPage(open ? '' : 'form')} onNext={() => setPage('form')} next={open ? 'Set up my magazine' : 'Sign in'} />;
   if (open && !page) return <div className="view flush welcome"><Pic name="welcome" className="tall" /><div className="pad"><p className="eye">Five Minutes</p><h1>A magazine about what you want to learn</h1><p>You choose the topics. Your AI writes each issue. You read it in about five minutes.</p>
     <Btn className="pill wide" onClick={() => setPage('how')}>See how it works</Btn>{!coded && <button className="link mid" onClick={() => { setFresh(false); setPage('form'); }}>Sign in</button>}</div></div>;
-  return <div className="view flush"><Pic name="welcome" className="wide" /><form className="pad" onSubmit={submit}><h1 className="t32">{fresh ? 'Create your library' : 'Five Minutes'}</h1><p>{fresh ? 'Only you can open it. Next, you choose your topics.' : 'Sign in to your library.'}</p>
+  return <div className="view flush"><Pic name="welcome" className="wide" /><form className="pad" onSubmit={submit}><h1 className="t32">{fresh ? 'Create your library' : 'Five Minutes'}</h1><p>{fresh ? 'Only you can open it. Three magazines are waiting inside.' : 'Sign in to your library.'}</p>
     <label className="lab" htmlFor="u">Username</label><input id="u" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={40} />
     <label className="lab" htmlFor="p">Password</label><input id="p" name="password" type="password" autoComplete={fresh ? 'new-password' : 'current-password'} required minLength={fresh ? 12 : 1} maxLength={200} />
     {fresh && <p className="meta">At least 12 characters. There is no reset by email, so keep it in a password manager.</p>}

@@ -1,4 +1,5 @@
-import { Btn, Fab, go } from './parts.tsx';
+import { Btn, Fab, go, useLib } from './parts.tsx';
+import { guideOf, StarterCard } from './Subscribe.tsx';
 import { Pic } from './pics.tsx';
 import { Glyph } from './glyphs.tsx';
 
@@ -18,8 +19,8 @@ const ASKED = [
   ['Can I use it like an app?', INSTALL, '', ''],
 ] as const;
 
-export const Guide = () => <><div className="view editor titled"><h1>How Five Minutes works</h1><Pic name="loop" className="framed" alt="A loop: you choose topics, your AI writes, you read, and it starts again" />
+export const Guide = () => { const { lib } = useLib(), quick = guideOf(lib); return <><div className="view editor titled"><h1>How Five Minutes works</h1>{quick ? <button className="starter" onClick={() => go(`read/${quick.id}/0`)}><Glyph name="issue" /><span><b>Read the short version</b><small>Six tiny cards, about two minutes</small></span><span aria-hidden="true">→</span></button> : <StarterCard />}<Pic name="loop" className="framed" alt="A loop: you choose topics, your AI writes, you read, and it starts again" />
   <div className="head"><h2>What the words mean</h2></div><div className="rows">{WORDS.map(([p, w, about]) => <div className="word" key={p}><Glyph name={p} /><p><b>{w}:</b> {about}</p></div>)}</div>
   <div className="head"><h2>What you can change</h2></div><div className="rows">{CHANGE.map(([p, w, about]) => <div className="word" key={p}><Glyph name={p} /><p><b>{w}:</b> {about}</p></div>)}</div><button className="link" onClick={() => go('studio')}>Open Studio and choose a magazine</button>
   <div className="head"><h2>Common questions</h2></div><div className="rows">{ASKED.map(([q, a, to, label]) => <details className="faq" key={q}><summary>{q}</summary><p>{a}</p>{to && <button className="link" onClick={() => go(to)}>{label}</button>}</details>)}</div>
-  <Btn two className="wide" onClick={() => go('setup/1')}>Go through setup again</Btn></div><Fab at="l" label="Back to Today" onClick={() => go('today')}>←</Fab></>;
+  <Btn two className="wide" onClick={() => go('setup/1')}>Go through setup again</Btn></div><Fab at="l" label="Back to Today" onClick={() => go('today')}>←</Fab></>; };
