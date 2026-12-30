@@ -1,6 +1,6 @@
 import '@fontsource-variable/schibsted-grotesk/index.css';
 import './style.css';
-import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, ApiError, say, type Issue, type Lib, type Group, type Look, type Me, type Summary } from './api.ts';
 import { Account, PeoplePage } from './Account.tsx';
@@ -10,6 +10,7 @@ import { Detail, Library as Shelf, Today } from './Issues.tsx';
 import { LookPage, OtherPage, WritingPage } from './Magazines.tsx';
 import { Btn, fontFor, go, home, Icon, sampleLook, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
 import { Ask, Editor, Plan } from './Plan.tsx';
+import { Chat, creditLeft, GoalPage, LOW } from './Chat.tsx';
 import { Pic } from './pics.tsx';
 import { Reader } from './Reader.tsx';
 import { HowItWorks, Setup } from './Setup.tsx';
@@ -85,7 +86,18 @@ function Library({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     setLib(l => l && { ...l, issues: l.issues.map(x => x.id === id ? { ...x, lessons: x.lessons.map((o, j) => lessons.includes(j) ? { ...o, read: true } : o) } : x) });
     Promise.all(lessons.map(n => api('POST', `/issues/${id}/lessons/${n}/read`))).catch(e => setErr(say(e)));
   }, []);
-  const ctx = useMemo(() => lib && { lib, act, reload: load, mag: (id: string) => lib.magazines.find(m => m.id === id) ?? lib.magazines[0]! }, [lib, act, load]);
+  // The app's own AI writes what is due, one issue at a time, while a main screen is open. It never starts in the middle of setup or settings.
+  const [busy, setBusy] = useState(false), [stuck, setStuck] = useState(''), going = useRef(false), last = useRef(''), root = !view || NAV.some(([v]) => v === view);
+  const due = lib?.ai.due.length ? JSON.stringify([lib.today, lib.ai.due]) : '';
+  const write = useCallback(async () => {
+    if (going.current) return;
+    going.current = true; last.current = due; setBusy(true); setStuck('');
+    try { await api('POST', '/write', {}); } catch (e) { if (!(e instanceof ApiError && e.status === 409)) setStuck(say(e)); }
+    await load(); going.current = false; setBusy(false);
+  }, [due, load]);
+  // The same list twice means the last try did not help, so it waits for a tap instead of spending more.
+  useEffect(() => { if (due && root && !busy && !stuck && due !== last.current) write(); }, [due, root, busy, stuck, write]);
+  const ctx = useMemo(() => lib && { pen: { busy, err: stuck, retry: write }, lib, act, reload: load, mag: (id: string) => lib.magazines.find(m => m.id === id) ?? lib.magazines[0]! }, [lib, act, load, busy, stuck, write]);
   const toast = err && <div className="toast" role="alert"><span>{err}</span><button onClick={() => { setErr(''); load(); }}>OK</button></div>;
   if (!lib || !ctx) return <><div className="view"><p className="meta">Opening your library</p></div>{toast}</>;
 
@@ -100,6 +112,7 @@ function Library({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     : view === 'new' ? <Editor key={`new${a}`} magazine={m?.id} /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
     : view === 'starter' ? <Starter /> : view === 'customise' && m ? <OtherPage key={m.id} m={m} /> : view === 'add' || view === 'templates' ? <Add /> : view === 'subscribe' ? <Subscribe key={a} id={a} />
     : view === 'usual' ? (group(a) ? <OneSetting key={a} g={group(a)!} /> : <UsualSettings />) : (view === 'magazine' || view === 'coming') && m ? (b === 'schedule' ? <Schedule key={a + b} m={m} /> : b === 'writing' ? <WritingPage key={a + b} m={m} /> : b === 'look' ? <LookPage key={a + b} m={m} /> : b === 'other' ? <OtherPage key={a + b} m={m} /> : b === 'layout' ? <OneSetting key={a + b} g="layout" m={m} /> : group(b) ? <OneSetting key={a + b} g={group(b)!} m={m} /> : <OneMagazine key={a} m={m} />) : view === 'writer' || view === 'claude' ? <Writer />
+    : view === 'goal' ? <GoalPage /> : view === 'ask' && lib.ai.on && (lib.ai.writer === 'app' || creditLeft(lib.ai) >= LOW) ? <Chat />
     : view === 'account' ? <Account me={me} onSignOut={onSignOut} /> : view === 'people' && me.owner ? <PeoplePage />
     : view === 'topics' && m ? <Topics key={m.id} m={m} /> : view === 'topic' && m && (b === 'new' || m.settings.categories[Number(b)]) ? <TopicEdit key={a + b} m={m} at={b === 'new' ? -1 : Number(b)} name={plain(c)} />
     : <>{at === 'library' ? <Shelf /> : view === 'plan' ? <Plan /> : view === 'ask' ? <Ask /> : at === 'studio' ? <Studio /> : <Today />}<Nav at={at} /></>;

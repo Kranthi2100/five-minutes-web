@@ -10,17 +10,27 @@ import { schedule, daysOf } from './Topics.tsx';
 const SAMPLE = sampleIssue('short');
 const Empty = () => <div className="empty"><Pic name="issue" className="framed" /><h2>No issues yet</h2><p>Every issue your AI writes is kept here, so you can read it again or search it.</p><Btn onClick={() => go('today')}>See what’s left to set up</Btn></div>;
 
+/** Shown while the app's own AI writes, or when it could not. */
+function Writing({ big }: { big?: boolean }) {
+  const { lib, pen } = useLib(), d = lib.ai.due[0], what = d ? d.topics.slice(0, 2).join(' and ') : 'next';
+  if (pen.err) return <section className="writing stop" role="alert"><h2>Your issue is not written yet</h2><p>{pen.err}</p><div className="two2"><button className="red" onClick={pen.retry}>Try again</button><button onClick={() => go('writer')}>AI writer</button></div></section>;
+  if (!pen.busy) return null;
+  return big ? <section className="writing" role="status"><div className="draw" aria-hidden="true"><em />{[88, 64, 92, 76, 50].map((w, i) => <i key={i} style={{ width: `${w}%`, animationDelay: `${i * .22}s` }} />)}</div><h1>Writing your {what} issue</h1><p>This takes about a minute. You can look around while you wait.</p></section>
+    : <p className="note penning" role="status"><b>Writing your {what} issue</b><span aria-hidden="true"><i /><i /><i /></span></p>;
+}
+
 /** Today before the first issue: what is done, what is left, and what to expect. */
 function Start() {
-  const { lib, reload } = useLib(), { list, seen, err } = useTokens(15000), [sample, setSample] = useState(false);
+  const { lib, pen, reload } = useLib(), { list, seen: used, err } = useTokens(15000), app = lib.ai.on && lib.ai.writer === 'app', seen = app || used, soon = lib.arriving[0], [sample, setSample] = useState(false);
   // Shows the first issue as soon as it lands, without leaving the screen.
   useEffect(() => { reload(); const t = setInterval(() => { if (!document.hidden) reload(); }, 15000); return () => clearInterval(t); }, [reload]);
   const m = lib.magazines.find(x => x.active && x.settings.categories.some(c => c.count && daysOf(x, c).length)) ?? lib.magazines.find(x => x.active) ?? lib.magazines[0]!, s = m.settings, look = sampleLook('poster');
   const topics = s.categories.some(c => c.count), days = m.active && (topics ? s.categories.some(c => c.count && daysOf(m, c).length) : !!s.days.length), left = [topics, days, !!seen].filter(x => !x).length;
-  const rows = [[topics, 'Topics chosen', 'Choose your topics', 'Choose', 'setup/1'], [days, `Schedule set. ${schedule(m)}`, m.active ? 'Set a schedule' : 'Subscribe to a magazine', m.active ? 'Set' : 'Choose', m.active ? 'setup/4' : 'studio'], [!!seen, 'Your AI is connected', list?.length ? 'Waiting for your AI’s first run' : 'Connect your AI', list?.length ? 'Check' : 'Connect', 'writer']] as const;
+  const rows = [[topics, 'Topics chosen', 'Choose your topics', 'Choose', 'setup/1'], [days, `Schedule set. ${schedule(m)}`, m.active ? 'Set a schedule' : 'Subscribe to a magazine', m.active ? 'Set' : 'Choose', m.active ? 'setup/4' : 'studio'], [!!seen, app ? 'Five Minutes AI is ready to write' : 'Your AI is connected', list?.length ? 'Waiting for your AI’s first run' : 'Connect your AI', list?.length ? 'Check' : 'Connect', 'writer']] as const;
   const first = rows.findIndex(([ok]) => !ok);
+  if (pen.busy || pen.err) return <Writing big />;
   return <><Pic name="typewriter" className="wide" /><h1>{left ? `${['', 'One step', 'Two steps', 'Three steps'][left]} left` : 'Your first issue is on its way'}</h1>
-    <p>{topics && days && !seen ? 'Connect your AI and your first issue appears here after it runs.' : left ? 'Finish these and your AI can write your first issue.' : 'It appears here after your AI’s next run on a publishing day.'}</p>
+    <p>{topics && days && !seen ? 'Connect your AI and your first issue appears here after it runs.' : left ? 'Finish these and your AI can write your first issue.' : soon ? `${soon.title} is written. It opens on ${shortDay(soon.date)} at ${new Date(soon.arrives).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: lib.timezone })}.` : app ? 'It is written when you open the app on your next publishing day.' : 'It appears here after your AI’s next run on a publishing day.'}</p>
     <ul className="todo">{rows.map(([ok, done, todo, label, to], i) => <li key={to}><span className={`tick ${ok ? 'on' : ''}`} aria-hidden="true">{ok && '✓'}</span><b>{ok ? done : todo}<span className="sr">{ok ? ', done' : ', not done'}</span></b>{!ok && <button className={`mini ${i === first ? 'red' : ''}`} onClick={() => go(to)}>{label}</button>}</li>)}</ul>
     {err && <p role="alert" className="error">{err}</p>}
     <button className="taste" onClick={() => setSample(true)}><Art x={{ art: 0 }} look={{ ...look, inks: 1 }} /><span><b>Read a sample issue</b><span className="meta">See what you will get</span></span><span aria-hidden="true">→</span></button>
@@ -34,7 +44,7 @@ export function Today() {
   const review = drafts[0] && <button className="note" onClick={() => open(drafts[0]!)}><b>{plural(drafts.length, 'draft')} to review</b><span aria-hidden="true">→</span></button>;
   if (!out.length) return <div className="view"><div className="bar"><h1>Five Minutes</h1><button className="link" onClick={() => go('guide')}>Guide</button></div>{review || <Start />}<Install /></div>;
   const many = day.length > 1;
-  return <div className={`today ${many ? 'many' : ''}`}>{review}{many && <p className="count"><b>{day[0]!.date === lib.today ? 'Today' : shortDay(day[0]!.date)}, {Math.min(at + 1, day.length)} of {day.length}</b><span className="dots" aria-hidden="true">{day.map((x, i) => <i key={x.id} className={i === at ? 'on' : ''} />)}</span></p>}
+  return <div className={`today ${many ? 'many' : ''}`}>{review}<Writing />{many && <p className="count"><b>{day[0]!.date === lib.today ? 'Today' : shortDay(day[0]!.date)}, {Math.min(at + 1, day.length)} of {day.length}</b><span className="dots" aria-hidden="true">{day.map((x, i) => <i key={x.id} className={i === at ? 'on' : ''} />)}</span></p>}
     <div className="covers" onScroll={e => { const r = e.currentTarget; setAt(Math.round(r.scrollLeft / (r.firstElementChild as HTMLElement).offsetWidth)); }}>{day.map(x => { const m = mag(x.magazine), look = lookOf(x, m); return <section key={x.id} className={`big t-${look.template} f-${look.font}`} style={vars(look.inks)}>
       <div className="bighead"><b>{m.name}</b><span>{!many && x.date !== lib.today && `${shortDay(x.date)} · `}No. {x.number}<button className="gear" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Icon name="gear" /></button></span></div><button className="bigart" tabIndex={-1} aria-hidden="true" onClick={() => go(readHash(x))}><Art x={x} look={look} /></button>
       <div className="bigfoot"><h1>{titleOf(x)}</h1><button className="link" onClick={() => open(x)}>{plural(x.lessons.length, 'lesson')}, {minutes(x)} min</button><Btn className="pill wide" onClick={() => go(readHash(x))}>{isRead(x) ? 'Read again' : x.lessons.some(o => o.read) ? 'Continue' : 'Read'}</Btn></div></section>; })}</div><Install /></div>;

@@ -56,5 +56,5 @@ export function TopicWriting({ s, name, own, set, on, turn }: { s: Settings; nam
     <div className="rows"><Check label="Same as the magazine" note={on ? `${nameOf('voice', s.voice)}, ${nameOf('layout', s.layout)}, ${nameOf('level', s.level)}, ${s.language}` : `Change only what you want. The rest stays the same as ${name}.`} on={on} set={turn} />
       {!on && <>{(['voice', 'layout', 'level', 'language'] as const).map(k => <Choose key={k} kind={k} value={own[k]} base={s[k]} s={s} from="your magazine" onPick={v => put({ [k]: v })} />)}
         {EXTRAS.map(([k, t, about]) => <Check key={k} base={s[k]} label={t} note={about} on={own[k] ?? s[k]} set={v => put({ [k]: v === s[k] ? undefined : v })} />)}</>}</div>
-    <How><p>These choices reach your AI on its next run. Issues you already have stay the same.</p><p>Style, page turn, text size and lesson length belong to the whole magazine, because topics that arrive together share one issue.</p></How></>;
+    <How><p>These choices count from the next issue. Issues you already have stay the same.</p><p>Style, page turn, text size and lesson length belong to the whole magazine, because topics that arrive together share one issue.</p></How></>;
 }

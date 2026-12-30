@@ -2,12 +2,19 @@ import { createContext, useContext, useId, useState, type CSSProperties, type Re
 import type { Issue, Lib, Magazine, Settings, Summary } from './api.ts';
 
 export type Any = Summary | Issue;
-type Ctx = { lib: Lib; act: (method: string, path: string, body?: unknown) => Promise<boolean>; mag: (id: string) => Magazine; reload: () => void };
+/** What the app's own AI is doing right now. */
+export type Pen = { busy: boolean; err: string; retry: () => void };
+type Ctx = { pen: Pen; lib: Lib; act: (method: string, path: string, body?: unknown) => Promise<boolean>; mag: (id: string) => Magazine; reload: () => void };
 export const LibCtx = createContext<Ctx>(null!);
 export const useLib = () => useContext(LibCtx);
 
 /* Choices, in the order they are shown */
 export const TEMPLATES = [['poster', 'Poster', 'Good for daily micro-lessons with punchy artwork.'], ['journal', 'Journal', 'Serif type and framed pictures for calm Sunday long reads.'], ['manual', 'Field Manual', 'Typewriter mono on tinted paper for technical recipes.'], ['cards', 'Cards', 'Rounded colour blocks for scannable weekday quick bites.'], ['broadsheet', 'Broadsheet', 'Newspaper front page for multi-topic digests.'], ['night', 'Night', 'Light type on deep black for calm late-evening reading.']] as const;
+/** Best for, letters and pictures of each style. */
+export const FACTS: Record<string, readonly [string, string, string]> = {
+  poster: ['Quick morning reads', 'Bold, plain letters', 'Big two-colour art'], journal: ['Longer, slower reads', 'Bookish serif', 'Small framed prints'], manual: ['How-to and code', 'Typewriter', 'Art on graph paper'],
+  cards: ['Lists of tiny facts', 'Large and clear', 'Rounded colour blocks'], broadsheet: ['Many topics at once', 'Heavy headlines in columns', 'One wide news picture'], night: ['Reading in the dark', 'Light on black', 'Art glowing on black'],
+};
 export const TURNS = [['slide', 'Slide', 'Pages move sideways, one after another.'], ['curl', 'Curl', 'The corner lifts and curls over, like paper.'], ['hinge', 'Hinge', 'The page swings open, like a book.'], ['stack', 'Stack', 'The page slides off a pile of cards.'], ['flipboard', 'Flipboard', 'The page folds in half. Swipe up for the next one.'], ['fade', 'Fade', 'The next page fades in. The calmest one.']] as const;
 export const LENGTHS = [['bites', 'Bites', 'Tiny cards, all on one page.'], ['short', 'Short', 'About 2 minutes each.'], ['long', 'Long', 'A full read over several pages.']] as const;
 export const VOICES = [['tutor', 'Concise tutor', 'Short and straight to the point.'], ['eli5', 'Like I’m five', 'Everyday comparisons and no jargon.'], ['mentor', 'Senior mentor', 'Advice from someone who has done it.'], ['storyteller', 'Storyteller', 'Teaches through a story.'], ['socratic', 'Asks questions', 'Leads you to the answer step by step.']] as const;

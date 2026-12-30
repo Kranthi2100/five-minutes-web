@@ -37,12 +37,17 @@ const LENGTH: Record<string, ReactNode> = {
   long: <div className="ex"><Pages n={6} /><p>One lesson fills several pages, with its own parts.</p></div>,
 };
 /** A tiny page that turns over and over in the chosen way. */
-const TurnDemo = ({ kind }: { kind: string }) => <div className="ex"><div className={`demo d-${kind}`} aria-hidden="true"><b className="two">2</b>{kind === 'flipboard' ? <><b className="up1">1</b><b className="dn1">1</b><b className="up2">2</b></> : <b className="one">1</b>}</div></div>;
+export const TurnDemo = ({ kind, inks }: { kind: string; inks: number }) => {
+  const leaf = (at: string, n: number) => <b className={at}><Art x={{ art: n * 3 }} look={{ inks, artStyle: 'risograph' }} lesson={n} /><i /><i /><i /></b>;
+  return <span className={`demo d-${kind}`} aria-hidden="true">{leaf('two', 1)}{kind === 'flipboard' ? <>{leaf('up1', 0)}{leaf('dn1', 0)}{leaf('up2', 1)}</> : leaf('one', 0)}</span>;
+};
+/** A real page in one style. */
+export const StylePage = ({ kind, inks }: { kind: string; inks: number }) => { const o = { ...sampleLook(kind), inks }; return <span className={`mini-page t-${kind} f-${o.font}`} style={vars(inks)} aria-hidden="true"><Art x={{ art: 2 }} look={o} /><b>Clear the desk</b><span>Keep only the facts that still matter.</span></span>; };
 const StyleDemo = ({ kind, s }: { kind: string; s: Settings }) => { const o = { ...sampleLook(kind), inks: s.inks }; return <span className={`mini-page t-${kind} f-${o.font}`} style={vars(o.inks)}><Art x={{ art: 2 }} look={o} /><b>Why bread rises</b><span>Yeast eats sugar and gives off gas.</span></span>; };
 
 export const Example = ({ kind, value, s }: { kind: string; value: string; s: Settings }) =>
   kind === 'voice' ? <Page><p>{VOICE[value]}</p></Page> : kind === 'layout' ? <Page>{LAYOUT[value]}</Page> : kind === 'level' ? <Page><p>{LEVEL[value]}</p></Page>
-    : kind === 'language' ? <div className="ex"><span className="eye">Example</span><p>{LANGUAGE[value]}</p></div> : kind === 'length' ? <>{LENGTH[value]}</> : kind === 'turn' ? <TurnDemo kind={value} /> : <div className="six one"><StyleDemo kind={value} s={s} /></div>;
+    : kind === 'language' ? <div className="ex"><span className="eye">Example</span><p>{LANGUAGE[value]}</p></div> : kind === 'length' ? <>{LENGTH[value]}</> : kind === 'turn' ? <div className="ex"><TurnDemo kind={value} inks={s.inks} /></div> : <div className="six one"><StyleDemo kind={value} s={s} /></div>;
 
 /** The extras a lesson can have, shown as they are switched on and off. */
 export const ExtrasExample = ({ s }: { s: Pick<Settings, 'quotes' | 'code' | 'takeaways' | 'check'> }) => <Page eye="Example lesson"><p>Yeast eats the sugar in flour and gives off gas.</p>

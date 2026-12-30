@@ -21,7 +21,10 @@ export type Magazine = { id: string; name: string; active: boolean; catalog: str
 export type PlanLesson = { title: string; category: string; voice?: string; layout?: string; notes: string };
 export type Plan = { id: string; magazine: string; date: string; status: 'planned' | 'skipped'; byOwner: boolean; data: { lessons: PlanLesson[]; length?: string; template?: string } };
 export type Goal = { title: string; start: string; days: number; paused: boolean };
-export type Lib = { timezone: string; goal: Goal | null; today: string; backedUp: string | null; usual: Usual; arriving: { id: string; magazine: string; date: string; title: string; arrives: string; covers: string[] }[]; magazines: Magazine[]; issues: Summary[]; plans: Plan[]; requests: { id: string; text: string; reply: string | null; done: boolean }[] };
+export type Lib = { timezone: string; goal: Goal | null; today: string; backedUp: string | null; usual: Usual; arriving: { id: string; magazine: string; date: string; title: string; arrives: string; covers: string[] }[]; magazines: Magazine[]; issues: Summary[]; plans: Plan[]; requests: { id: string; text: string; reply: string | null; done: boolean }[]; ai: Ai };
+/** The app's own AI. Money is in millionths of a dollar. `due` is what it should write now. */
+export type Ai = { on: boolean; writer: 'app' | 'own'; credit: number; used: number; due: { name: string; topics: string[] }[] };
+export type Said = { id: string; role: 'user' | 'assistant'; text: string; did: { kind: 'issue' | 'plan' | 'magazine'; id: string; label: string }[] };
 export type Token = { id: string; name: string; hint: string; createdAt: string; expiresAt: string; lastUsedAt: string | null };
 export type NewToken = { id: string; name: string; token: string; expiresAt: string };
 

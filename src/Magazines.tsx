@@ -1,11 +1,11 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { Magazine, Settings } from './api.ts';
-import { Art, Btn, Check, Cover, defaults, Fab, go, inks, Pick, plural, sampleLook, useLib } from './parts.tsx';
+import { Art, Check, Cover, defaults, FACTS, Fab, go, inks, Pick, plural, sampleLook, useLib } from './parts.tsx';
 import { EXTRAS, KINDS, nameOf, type Kind } from './Choices.tsx';
 import { Glyph } from './glyphs.tsx';
 import { sampleIssue } from './Reader.tsx';
-import { ExtrasExample } from './samples.tsx';
 import { baseOf } from './Subscribe.tsx';
+import { ExtrasExample, StylePage, TurnDemo } from './samples.tsx';
 
 /** Saves every tap at once, one after another, so a quick second tap never overtakes the first. */
 function useAutosave(m: Magazine) {
@@ -19,6 +19,8 @@ function useAutosave(m: Magazine) {
 }
 const Tag = ({ changed }: { changed: boolean }) => changed ? <i className="own">Changed</i> : <i>Default</i>;
 const Row = ({ m, kind, to = kind, value, changed }: { m: Magazine; kind: Kind; to?: string; value: string; changed: boolean }) => <button className="set" onClick={() => go(`magazine/${m.id}/${to}`)}><Glyph name={KINDS[kind].icon} /><span><b>{KINDS[kind].title}</b><small>{value}</small></span><Tag changed={changed} /><span aria-hidden="true">→</span></button>;
+/** A row that shows its choice as a picture. */
+const Shown = ({ m, to, title, about, changed, children }: { m: Magazine; to: string; title: string; about: string; changed: boolean; children: ReactNode }) => <button className="set shown" onClick={() => go(`magazine/${m.id}/${to}`)}>{children}<span><b>{title}</b><small>{about}</small></span><Tag changed={changed} /><span aria-hidden="true">→</span></button>;
 const Back = ({ m }: { m: Magazine }) => <Fab at="l" label={`Back to ${m.name}`} onClick={() => go(`magazine/${m.id}`)}>←</Fab>;
 
 /** What Default means for the choices only a magazine has. */
@@ -30,7 +32,7 @@ export const lookChanges = (s: Settings, u: Pick<Settings, 'template' | 'cover' 
 /** Everything about the words. */
 export function WritingPage({ m }: { m: Magazine }) {
   const { lib } = useLib(), { s, put } = useAutosave(m), u = baseOf(lib), [notes, setNotes] = useState(s.notes);
-  return <><div className="view editor titled"><h1>How it is written</h1><p className="meta">Tap a row to see an example of every choice. Changes count from your AI’s next run.</p>
+  return <><div className="view editor titled"><h1>How it is written</h1><p className="meta">Tap a row to see an example of every choice. Changes count from the next issue.</p>
     <div className="rows">{(['voice', 'layout', 'length', 'level', 'language'] as const).map(k => <Row key={k} m={m} kind={k} value={nameOf(k, s[k])} changed={s[k] !== (k === 'layout' ? defaults.layout : u[k])} />)}</div>
     <div className="head"><h2>What lessons include</h2></div><p className="meta">Switch them on and off and watch the example change. Your AI uses each one where it fits.</p>
     <div className="rows">{EXTRAS.map(([k, t, about]) => <Check key={k} base label={t} note={about} on={s[k]} set={v => put({ [k]: v })} />)}</div>
@@ -44,7 +46,7 @@ export function LookPage({ m }: { m: Magazine }) {
   return <><div className="view flush custom"><div className="cushead"><h1>How it looks</h1>
     <div className="prev"><Cover x={x} m={{ name: m.name, settings: s }} look={s} /><div className={`mini-page t-${s.template} f-${s.font}`}><Art x={x} look={s} lesson={1} /><b>{x.lessons[0]!.title}</b><p>A page inside</p></div></div></div>
     <div className="pad"><p className="about">This is your real cover. It changes as you tap, and every tap is saved.</p>
-      <div className="rows"><Row m={m} kind="template" to="style" value={nameOf('template', s.template)} changed={s.template !== u.template} /><Row m={m} kind="turn" value={nameOf('turn', s.turn)} changed={s.turn !== u.turn} />
+      <div className="rows"><Shown m={m} to="style" title={nameOf('template', s.template)} about={`Style. ${FACTS[s.template]![0]}`} changed={s.template !== u.template}><StylePage kind={s.template} inks={s.inks} /></Shown><Shown m={m} to="turn" title="Page turn" about={nameOf('turn', s.turn)} changed={s.turn !== u.turn}><TurnDemo kind={s.turn} inks={s.inks} /></Shown>
         <button className="set" onClick={() => go(`magazine/${m.id}/textSize`)}><Glyph name="textSize" /><span><b>Text size</b><small>{s.textSize} px</small></span><Tag changed={s.textSize !== u.textSize} /><span aria-hidden="true">→</span></button></div>
       <Pick label="Colours" hint="Two inks for new covers and artwork. Issues you have keep theirs." base={start.inks} cols={6} value={s.inks} options={[0, 1, 2, 3, 4, 5].map(n => [n, <span className="swatch" key={n}><i style={{ background: inks(n)[0] }} /><i style={{ background: inks(n)[1] }} /><span className="sr">Pair {n + 1}</span></span>] as const)} onPick={n => put({ inks: n })} />
       <Pick label="Artwork" hint="How the drawn pictures look printed." base={start.artStyle as string} cols={2} value={s.artStyle} options={[['risograph', 'Risograph'], ['woodblock', 'Woodblock'], ['line', 'Line drawing'], ['halftone', 'Halftone']]} onPick={artStyle => put({ artStyle })} />

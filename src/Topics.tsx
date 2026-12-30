@@ -18,13 +18,13 @@ export const schedule = (m: Magazine) => {
 export const covered = (lib: Lib, m: Magazine) => new Set([...lib.issues.filter(i => i.magazine === m.id && i.date === lib.today).flatMap(i => [...i.covers, ...i.lessons.map(l => l.topic.toLowerCase())]), ...lib.arriving.filter(i => i.magazine === m.id && i.date === lib.today).flatMap(i => i.covers)]);
 
 export function Topics({ m }: { m: Magazine }) {
-  const { lib } = useLib(), list = m.settings.categories, first = firstTime(lib.magazines), done = covered(lib, m), now = topicsOn(m, lib.today).filter(c => !done.has(c.name.toLowerCase()));
+  const { lib } = useLib(), app = lib.ai.on && lib.ai.writer === 'app', list = m.settings.categories, first = firstTime(lib.magazines), done = covered(lib, m), now = topicsOn(m, lib.today).filter(c => !done.has(c.name.toLowerCase()));
   return <><div className="view editor titled"><h1>Topics</h1><p className="meta">{m.name}. Each topic can have its own days, time, voice and level.</p>
     <div className="rows">{list.map((c, i) => <button className="set" key={c.name} onClick={() => go(`topic/${m.id}/${i}`)}><span><b>{c.name}</b><small>{!c.count ? 'Paused' : `${daysText(daysOf(m, c))}${daysOf(m, c).length ? `, ${timeOf(m, c)}` : ''} · ${plural(c.count, 'lesson')}`}</small></span>{Object.keys(ownWriting(c, m.settings)).length > 0 && <i className="own">Changed</i>}<span aria-hidden="true">→</span></button>)}</div>
     {!list.length && <p>Add your first topic, so your AI knows what to write about.</p>}
     {list.length < 12 && <Btn className="pill wide" onClick={() => go(`topic/${m.id}/new`)}>+ New topic</Btn>}
-    {now.length > 0 && m.active && <Info>{now.map(c => c.name).join(', ')} {now.length === 1 ? 'is' : 'are'} due today. Your AI writes {now.length === 1 ? 'it' : 'them'} on its next run. To get {now.length === 1 ? 'it' : 'them'} sooner, ask your AI to run now.</Info>}
-    {first && <p className="meta">Your AI can write the whole day in one run before {first}. Each issue then appears at its own time.</p>}</div>
+    {now.length > 0 && m.active && <Info>{now.map(c => c.name).join(', ')} {now.length === 1 ? 'is' : 'are'} due today. {app ? <>Open Today and your AI writes {now.length === 1 ? 'it' : 'them'}.</> : <>Your AI writes {now.length === 1 ? 'it' : 'them'} on its next run. To get {now.length === 1 ? 'it' : 'them'} sooner, ask your AI to run now.</>}</Info>}
+    {first && !app && <p className="meta">Your AI can write the whole day in one run before {first}. Each issue then appears at its own time.</p>}</div>
     <Fab at="l" label="Back" onClick={() => go(`magazine/${m.id}`)}>←</Fab></>;
 }
 
@@ -35,7 +35,7 @@ export function Schedule({ m }: { m: Magazine }) {
   return <><div className="view editor titled"><h1>Schedule</h1><p className="meta">When {m.name} arrives.</p>
     <div className="lab">Days</div><DayPick days={days} set={setDays} /><TimePick time={time} set={setTime} zone={lib.timezone} />
     {own.length > 0 && <><div className="head"><h2>Topics with their own time</h2></div><div className="rows">{own.map(c => <button className="set" key={c.name} onClick={() => go(`topic/${m.id}/${s.categories.indexOf(c)}`)}><span><b>{c.name}</b><small>{daysText(daysOf(m, c))}, {timeOf(m, c)}</small></span><span aria-hidden="true">→</span></button>)}</div></>}
-    <Info>Your AI writes only when it runs. Set it to run every day, before your earliest time.</Info></div>
+    <Info>{lib.ai.on && lib.ai.writer === 'app' ? 'The day’s issues are written when you open the app that day. Each one then appears at its time.' : 'Your AI writes only when it runs. Set it to run every day, before your earliest time.'}</Info></div>
     <Fab at="l" label="Back" onClick={() => go(back)}>←</Fab><div className="dock"><Btn disabled={busy || !days.length || !time || (days.join() === s.days.join() && time === s.time)} onClick={save}>{days.length ? 'Save' : 'Choose a day'}</Btn></div></>;
 }
 

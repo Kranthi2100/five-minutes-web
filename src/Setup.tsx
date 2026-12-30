@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Magazine, Settings } from './api.ts';
-import { Connect } from './Writer.tsx';
+import { ChooseWriter, Connect } from './Writer.tsx';
 import { Btn, Cover, Fab, fontFor, go, inks, Pick, plural, sampleLook, TEMPLATES, useLib } from './parts.tsx';
 import { KINDS, Options } from './Choices.tsx';
 import { StarterCard } from './Subscribe.tsx';
@@ -70,11 +70,11 @@ function LookStep({ s, m, save, busy }: { s: Settings; m: Magazine; save: (x: Pa
     <div className="dock mid"><Btn disabled={busy} onClick={() => save({ inks: ink, ...(t !== s.template && { template: t, font: fontFor(t), cover: sampleLook(t).cover }) })}>Next</Btn></div></>;
 }
 
-function When({ s, save, busy, zone }: { s: Settings; save: (x: Partial<Settings>) => void; busy: boolean; zone: string }) {
+function When({ s, save, busy, zone, app }: { app: boolean; s: Settings; save: (x: Partial<Settings>) => void; busy: boolean; zone: string }) {
   const [days, setDays] = useState(s.days), [time, setTime] = useState(s.time);
   return <><h1>When should it arrive?</h1><div className="lab">Days</div><DayPick days={days} set={setDays} />
     <TimePick time={time} set={setTime} zone={zone} /><p className="meta">Each topic can have its own days and time later, in Studio.</p>
-    <Info>Your AI has to run before this time. The next step shows you how.</Info>
+    <Info>{app ? 'The day’s issues are written when you open the app that day. Each one then appears at its time.' : 'Your AI has to run before this time. The next step shows you how.'}</Info>
     <div className="dock mid"><Btn disabled={busy || !days.length || !time} onClick={() => save({ days, time })}>{days.length ? 'Next' : 'Choose a day'}</Btn></div></>;
 }
 
@@ -94,7 +94,7 @@ export function Setup({ step }: { step: number }) {
   };
   return <><div className={`view setup ${step === 1 ? 'one' : ''}`} key={step}><div className="steps"><div className="seg" aria-hidden="true">{[1, 2, 3, 4, 5].map(n => <i key={n} className={n <= step ? 'on' : ''} />)}</div><span className="eye">Step {step} of 5</span></div>
     {step === 4 && <Pic name="street" className="wide" />}{step === 5 && <Pic name="key" className="wide" />}
-    {step === 1 && !lib.magazines.some(x => x.catalog) && <StarterCard />}{step === 1 ? <Topics s={s} save={save} busy={busy} /> : step === 2 ? <LookStep s={s} m={m} save={save} busy={busy} /> : step === 3 ? <VoiceStep s={s} save={save} busy={busy} /> : step === 4 ? <When s={s} save={save} busy={busy} zone={lib.timezone} /> : <><Connect onSeen={() => go('writer')} /><button className="link mid" onClick={() => go('today')}>I will do this later</button></>}
+    {step === 1 && !lib.magazines.some(x => x.catalog) && <StarterCard />}{step === 1 ? <Topics s={s} save={save} busy={busy} /> : step === 2 ? <LookStep s={s} m={m} save={save} busy={busy} /> : step === 3 ? <VoiceStep s={s} save={save} busy={busy} /> : step === 4 ? <When s={s} save={save} busy={busy} zone={lib.timezone} app={lib.ai.on} /> : lib.ai.on ? <><h1>Who writes your issues?</h1><p>You can change this at any time in Studio.</p><ChooseWriter /></> : <><Connect onSeen={() => go('writer')} /><button className="link mid" onClick={() => go('today')}>I will do this later</button></>}
     {step === 1 && <button className="link mid" onClick={() => go('today')}>Set up later</button>}</div>
     {step > 1 && <Fab at="l" label="Back" onClick={() => go(`setup/${step - 1}`)}>←</Fab>}</>;
 }

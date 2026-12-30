@@ -8,7 +8,7 @@ import { Reader, sampleIssue } from './Reader.tsx';
 import { DayPick, daysText, Info, TimePick } from './Setup.tsx';
 import { NextUp, Upcoming } from './Plan.tsx';
 import { FourQuestions } from './Magazines.tsx';
-import { taste } from './samples.tsx';
+import { taste, TurnDemo } from './samples.tsx';
 import { useTokens } from './Writer.tsx';
 import { Style } from './Studio.tsx';
 import { schedule } from './Topics.tsx';
@@ -78,7 +78,7 @@ export function Starter() {
     <div className="kit">{kit.map(r => { const look = lookFor(r), mine = has(r); return <section key={r.id}><button className="kcov" aria-label={`Read a sample of ${r.name}`} onClick={() => setSample(r)}><StarterCover r={r} /></button><div><h2>{r.name}</h2><p>{r.line}</p>
       <ul>{([['schedule', daysText(r.days)], ['voice', nameOf('voice', look.voice)], ['style', `${nameOf('template', look.template)} style`], ['turn', `${nameOf('turn', look.turn)} page turn`]] as const).map(([g, t]) => <li key={g}><Glyph name={g} />{t}</li>)}</ul>
       <button className="link" onClick={() => setSample(r)}>Read a sample</button></div>{mine ? <p className="meta">✓ You have this one</p> : <Check label="Include this one" on={on.includes(r.id)} set={v => setOn(v ? [...on, r.id] : on.filter(x => x !== r.id))} />}</section>; })}</div>
-    <Info>{n > 0 && `That is about ${kit.filter(r => on.includes(r.id) && !has(r)).reduce((t, r) => t + r.days.length * r.topics.reduce((k, x) => k + x[2], 0), 0)} short lessons a week for your AI to write. `}More magazines use more of your AI plan. You can stop any of them at any time.</Info></div>
+    <Info>{n > 0 && `That is about ${kit.filter(r => on.includes(r.id) && !has(r)).reduce((t, r) => t + r.days.length * r.topics.reduce((k, x) => k + x[2], 0), 0)} short lessons a week for your AI to write. `}More magazines use more of your AI. You can stop any of them at any time.</Info></div>
     <Fab at="l" label="Back" onClick={() => history.back()}>←</Fab>
     <div className="dock mid">{left ? <Btn disabled={busy || !n} onClick={add}>{busy ? 'Adding' : n ? `Add ${plural(n, 'magazine')}` : 'Choose at least one'}</Btn> : <Btn onClick={() => go('studio')}>Open Studio</Btn>}</div>
     {sample && <Reader x={{ ...taste(sample.id, lookFor(sample).length), inks: sample.inks }} look={{ ...lookFor(sample), split: true }} name={sample.name} onRead={() => {}} onClose={() => setSample(undefined)} sample={<Btn className="pill" onClick={() => setSample(undefined)}>Close the sample</Btn>} />}</>;
@@ -122,13 +122,13 @@ export function OneMagazine({ m }: { m: Magazine }) {
   return <><div className="view editor titled studio"><div className="bar top"><h1>{m.name}</h1><span className="face"><Face m={m} /></span></div>
     {!m.active && <p className="note"><b>You unsubscribed</b> Your AI no longer writes this one. Your past issues are still in the Library.</p>}
     {m.active && <NextUp m={m} />}
-    {m.active && list && !seen && <button className="note" onClick={() => go('writer')}><b>Connect your AI first. Nothing is written until you do.</b><span aria-hidden="true">→</span></button>}
+    {m.active && !(lib.ai.on && lib.ai.writer === 'app') && list && !seen && <button className="note" onClick={() => go('writer')}><b>Connect your AI first. Nothing is written until you do.</b><span aria-hidden="true">→</span></button>}
     <div className="head"><h2>Make it yours</h2></div><p className="meta">Everything already works. Change only what you want to.</p>
     <FourQuestions m={m} topics={topics} when={schedule(m)} />
     {m.active && <><Upcoming m={m} first={3} /><button className="add" onClick={() => go(`new/${m.id}`)}>+ Add an extra issue</button></>}
     {many && <div className="head"><h2>All your magazines</h2></div>}
     {many && <div className="rows"><Check label="Follow my usual settings" note={!s.follow ? 'Off. This magazine keeps its own settings, whatever you change for the others.' : n ? `${plural(n, 'setting')} changed here ${n === 1 ? 'stays as it is' : 'stay as they are'}. The rest follow.` : 'When you change your usual settings, this magazine changes too.'} on={s.follow} set={follow => { save({ follow }); }} /></div>}
-    <How title="How settings work"><Ladder /><p>Style, page turn and text size change at once, for issues you already have too. Length, voice, level and language count from your AI’s next run.</p>{many && <button className="link" onClick={() => go('usual')}>Open my usual settings</button>}</How>
+    <How title="How settings work"><Ladder /><p>Style, page turn and text size change at once, for issues you already have too. Length, voice, level and language count from the next issue.</p>{many && <button className="link" onClick={() => go('usual')}>Open my usual settings</button>}</How>
     {n > 0 && <div className="two2">{many && <button disabled={busy} onClick={() => setAsk('all')}>Use for all magazines</button>}<button disabled={busy} onClick={() => run(() => save(pickOf(u)))}>Back to default</button></div>}
     {m.active ? <button className="link mid" onClick={() => setAsk('stop')}>Unsubscribe</button> : <Btn className="pill wide" disabled={busy} onClick={() => run(() => save({}, true))}>Subscribe again</Btn>}</div>
     <Fab at="l" label="Back" onClick={() => go(home.at)}>←</Fab>
@@ -143,7 +143,7 @@ export function OneSetting({ g, m }: { g: Group | 'layout'; m?: Magazine }) {
   const now = g === 'style' || g === 'turn' || g === 'textSize', back = m ? `magazine/${m.id}/${now ? 'look' : 'writing'}` : 'usual', set = (x: Partial<Settings>) => setS({ ...s, ...x }), shared = g === 'layout' ? undefined : g;
   const own = m || !shared ? [] : lib.magazines.filter(x => x.active && (!x.settings.follow || differs(x.settings, lib.usual, shared)));
   const base: Settings = { ...defaults, ...(m && baseOf(lib)) }, topics = m && (g === 'voice' || g === 'level' || g === 'language' || g === 'layout') ? m.settings.categories.filter(c => c[g] !== undefined && c[g] !== m.settings[g]).map(c => c.name) : [];
-  const about = `${m ? `Only for ${m.name}. ` : 'For every magazine that follows your usual settings. '}${now ? 'It changes at once, for issues you already have too.' : 'It counts from your AI’s next run.'}`;
+  const about = `${m ? `Only for ${m.name}. ` : 'For every magazine that follows your usual settings. '}${now ? 'It changes at once, for issues you already have too.' : 'It counts from the next issue.'}`;
   const save = async (next: Settings) => {
     setBusy(true);
     const ok = m ? await act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: next }) : await act('PUT', '/usual', { usual: pickOf(next), everywhere: all && shared ? [shared] : [] });
@@ -154,7 +154,8 @@ export function OneSetting({ g, m }: { g: Group | 'layout'; m?: Magazine }) {
   const kind: Kind | undefined = g === 'textSize' ? undefined : g, same = g === 'textSize' ? s.textSize === start.textSize : s[g] === start[g];
   return <><div className="view editor titled"><h1>{kind ? KINDS[kind].title : 'Text size'}</h1><p className="meta">{about}</p>
     {topics.length > 0 && <p className="meta">{topics.join(', ')} {topics.length === 1 ? 'has its' : 'have their'} own, so {topics.length === 1 ? 'it does' : 'they do'} not change.</p>}
-    {kind ? <><div className="lab">{KINDS[kind].ask}<small>Tap one to see an example.</small></div><Options kind={kind} value={s[kind]} base={base[kind]} s={s} onPick={v => set({ [kind]: v })} /></>
+    {kind ? <><div className="lab">{KINDS[kind].ask}<small>{kind === 'turn' ? 'Tap one, then Try it with your own thumb.' : 'Tap one to see an example.'}</small></div>{kind === 'turn' ? <div className="turns" role="radiogroup" aria-label={KINDS.turn.ask}>{TURNS.map(([v, t, how]) => <button key={v} role="radio" aria-checked={v === s.turn} aria-label={`${t}. ${how}`} onClick={() => set({ turn: v })}><TurnDemo kind={v} inks={s.inks} /><b>{t}</b>{v === base.turn && <em className="def">Default</em>}</button>)}</div>
+      : <Options kind={kind} value={s[kind]} base={base[kind]} s={s} onPick={v => set({ [kind]: v })} />}</>
       : <><TextSize value={s.textSize} set={textSize => set({ textSize })} />{s.textSize === base.textSize ? <p className="about">This is the default size.</p> : <button className="link" onClick={() => set({ textSize: base.textSize })}>Back to default, {base.textSize} px</button>}<p className="trytext" style={{ fontSize: s.textSize }}>Yeast eats the sugar in flour and gives off gas. The dough traps it in tiny pockets, and the bread rises.</p></>}
     {others}</div><Fab at="l" label="Back" onClick={() => go(back)}>←</Fab>
     <div className="dock">{now && <Btn two onClick={() => setTrying(true)}>Try it</Btn>}<Btn disabled={busy || (!all && same)} onClick={() => save(s)}>{!all && same ? 'In use' : 'Use this'}</Btn></div>
