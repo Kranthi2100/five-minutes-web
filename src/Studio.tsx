@@ -11,7 +11,7 @@ import { schedule } from './Topics.tsx';
 
 /** Your magazines, and what they share. Each magazine's own settings are on its own screen. */
 export function Studio() {
-  const { lib } = useLib(), { list, seen } = useTokens(), on = lib.magazines.filter(x => x.active), off = lib.magazines.filter(x => !x.active), next = upcoming(lib).find(x => x.status !== 'skipped'), waiting = lib.requests.filter(r => !r.done).length;
+  const { lib } = useLib(), { list, seen } = useTokens(), on = lib.magazines.filter(x => x.active), off = lib.magazines.filter(x => !x.active && (x.settings.categories.length || lib.issues.some(i => i.magazine === x.id))), next = upcoming(lib).find(x => x.status !== 'skipped'), waiting = lib.requests.filter(r => !r.done).length;
   const row = (m: Magazine) => <button key={m.id} className="set pic1" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Face m={m} /><span><b>{m.name}</b><small>{m.active ? schedule(m) : 'Subscribe again at any time'}</small></span><span aria-hidden="true">→</span></button>;
   return <div className="view studio"><div className="bar"><h1>Studio</h1><button className="link" onClick={() => go('guide')}>Guide</button></div>
     <div className="head"><h2>My magazines</h2></div>{on.length ? <div className="rows">{on.map(row)}</div> : <p>You have no magazines right now.</p>}
@@ -26,12 +26,13 @@ export function Studio() {
 }
 
 /** Page styles shown as real pages, so the difference is in the layout and not only the colour. */
-export function Style({ s, back, onUse, extra }: { s: Settings; back: string; onUse: (x: Partial<Settings>) => Promise<unknown>; extra?: ReactNode }) {
+export function Style({ s, back, onUse, extra, base: usual, about }: { base: Pick<Settings, 'template' | 'font' | 'cover'>; about: string; s: Settings; back: string; onUse: (x: Partial<Settings>) => Promise<unknown>; extra?: ReactNode }) {
   const [t, setT] = useState(s.template), [trying, setTrying] = useState(false), [busy, setBusy] = useState(false);
-  const base = sampleLook(t), changed = t !== s.template, look = { ...s, split: true, ...(changed && { template: t, font: fontFor(t), cover: base.cover }) };
-  const use = async () => { setBusy(true); await onUse(changed ? { template: t, font: fontFor(t), cover: base.cover } : {}); setBusy(false); };
-  return <><div className="view editor styles"><h1>Choose a style</h1>{extra}<div className="six">{TEMPLATES.map(([v, name]) => { const o = { ...sampleLook(v), inks: s.inks }; return <button key={v} aria-pressed={v === t} onClick={() => setT(v)}>
-      <span className={`mini-page t-${v} f-${o.font}`} style={vars(o.inks)}><Art x={{ art: 2 }} look={o} /><b>Clear the desk</b><span>Keep only the facts that still matter.</span></span><strong>{name}</strong></button>; })}</div></div>
+  // The default style keeps its own cover, so choosing it again really is the default.
+  const changed = t !== s.template, pick = t === usual.template ? { template: t, font: usual.font, cover: usual.cover } : { template: t, font: fontFor(t), cover: sampleLook(t).cover }, look = { ...s, split: true, ...(changed && pick) };
+  const use = async () => { setBusy(true); await onUse(changed ? pick : {}); setBusy(false); };
+  return <><div className="view editor styles"><h1>Choose a style</h1><p className="about">{about}</p>{extra}<div className="six">{TEMPLATES.map(([v, name]) => { const o = { ...sampleLook(v), inks: s.inks }; return <button key={v} aria-pressed={v === t} onClick={() => setT(v)}>
+      <span className={`mini-page t-${v} f-${o.font}`} style={vars(o.inks)}><Art x={{ art: 2 }} look={o} /><b>Clear the desk</b><span>Keep only the facts that still matter.</span></span><strong>{name}</strong>{v === usual.template && <em className="def">Default</em>}</button>; })}</div><p className="about" aria-live="polite"><b>{TEMPLATES.find(o => o[0] === t)?.[1]}.</b> {TEMPLATES.find(o => o[0] === t)?.[2]}</p></div>
     <Fab at="l" label="Back" onClick={() => go(back)}>←</Fab>
     <div className="dock"><Btn two onClick={() => setTrying(true)}>Try it</Btn><Btn disabled={busy} onClick={use}>Use this style</Btn></div>
     {trying && <Reader x={{ ...sampleIssue('long'), inks: look.inks }} look={look} name="Sample" onRead={() => {}} onClose={() => setTrying(false)} sample={<Btn className="pill" onClick={() => setTrying(false)}>Back to styles</Btn>} />}</>;

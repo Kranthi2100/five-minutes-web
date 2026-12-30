@@ -5,6 +5,7 @@ import { Glyph } from './glyphs.tsx';
 import { INSTALL } from './Install.tsx';
 
 const WORDS = [['magazine', 'Magazine', 'a set of topics with its own look and schedule.'], ['issue', 'Issue', 'one edition, with a few short lessons.'], ['lesson', 'Lesson', 'one idea, about two minutes to read.'], ['plan', 'Plan', 'what is coming next. Change or skip any day.'], ['key', 'Key', 'what lets your AI write for you.']] as const;
+const CHANGE = [['topics', 'What it is about', 'Add topics and say what you want from each.'], ['schedule', 'When it arrives', 'Days and times, for the magazine or for one topic.'], ['voice', 'How it is written', 'Voice, lesson type, length, level, language and extras.'], ['style', 'How it looks', 'Style, colours, artwork, cover, page turn and text size.']] as const;
 const ASKED = [
   ['How do I turn the page?', 'Tap the right side for the next page and the left side to go back, or swipe. With Flipboard, swipe up and down instead. The line at the top shows how far you are. Tap Aa to change the text size, style or page turn, for one magazine or all of them.', '', ''],
   ['Why is there no new issue today?', 'Your AI writes only when it runs. Check that your AI is still set to run every day, that today is one of your publishing days, and that your key has not expired.', 'writer', 'See your AI’s last run'],
@@ -18,5 +19,6 @@ const ASKED = [
 
 export const Guide = () => <><div className="view editor titled"><h1>How Five Minutes works</h1><Pic name="loop" className="framed" alt="A loop: you choose topics, your AI writes, you read, and it starts again" />
   <div className="head"><h2>What the words mean</h2></div><div className="rows">{WORDS.map(([p, w, about]) => <div className="word" key={p}><Glyph name={p} /><p><b>{w}:</b> {about}</p></div>)}</div>
+  <div className="head"><h2>What you can change</h2></div><div className="rows">{CHANGE.map(([p, w, about]) => <div className="word" key={p}><Glyph name={p} /><p><b>{w}:</b> {about}</p></div>)}</div><button className="link" onClick={() => go('studio')}>Open Studio and choose a magazine</button>
   <div className="head"><h2>Common questions</h2></div><div className="rows">{ASKED.map(([q, a, to, label]) => <details className="faq" key={q}><summary>{q}</summary><p>{a}</p>{to && <button className="link" onClick={() => go(to)}>{label}</button>}</details>)}</div>
   <Btn two className="wide" onClick={() => go('setup/1')}>Go through setup again</Btn></div><Fab at="l" label="Back to Today" onClick={() => go('today')}>←</Fab></>;

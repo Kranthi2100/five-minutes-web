@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Lib, Magazine, Topic } from './api.ts';
 import { Btn, Fab, go, Pick, plural, useLib, weekday } from './parts.tsx';
+import { ownWriting, TopicWriting } from './Choices.tsx';
 import { DayPick, daysText, Info, TimePick } from './Setup.tsx';
 
 export const daysOf = (m: Magazine, c: Topic) => c.days ?? m.settings.days;
@@ -18,8 +19,8 @@ export const covered = (lib: Lib, m: Magazine) => new Set([...lib.issues.filter(
 
 export function Topics({ m }: { m: Magazine }) {
   const { lib } = useLib(), list = m.settings.categories, first = firstTime(lib.magazines), done = covered(lib, m), now = topicsOn(m, lib.today).filter(c => !done.has(c.name.toLowerCase()));
-  return <><div className="view editor titled"><h1>Topics</h1><p className="meta">{m.name}. Each topic has its own days and time.</p>
-    <div className="rows">{list.map((c, i) => <button className="set" key={c.name} onClick={() => go(`topic/${m.id}/${i}`)}><span><b>{c.name}</b><small>{!c.count ? 'Paused' : `${daysText(daysOf(m, c))}${daysOf(m, c).length ? `, ${timeOf(m, c)}` : ''} · ${plural(c.count, 'lesson')}`}</small></span><span aria-hidden="true">→</span></button>)}</div>
+  return <><div className="view editor titled"><h1>Topics</h1><p className="meta">{m.name}. Each topic can have its own days, time, voice and level.</p>
+    <div className="rows">{list.map((c, i) => <button className="set" key={c.name} onClick={() => go(`topic/${m.id}/${i}`)}><span><b>{c.name}</b><small>{!c.count ? 'Paused' : `${daysText(daysOf(m, c))}${daysOf(m, c).length ? `, ${timeOf(m, c)}` : ''} · ${plural(c.count, 'lesson')}`}</small></span>{Object.keys(ownWriting(c, m.settings)).length > 0 && <i className="own">Changed</i>}<span aria-hidden="true">→</span></button>)}</div>
     {!list.length && <p>Add your first topic, so your AI knows what to write about.</p>}
     {list.length < 12 && <Btn className="pill wide" onClick={() => go(`topic/${m.id}/new`)}>+ New topic</Btn>}
     {now.length > 0 && m.active && <Info>{now.map(c => c.name).join(', ')} {now.length === 1 ? 'is' : 'are'} due today. Your AI writes {now.length === 1 ? 'it' : 'them'} on its next run. To get {now.length === 1 ? 'it' : 'them'} sooner, ask your AI to run now.</Info>}
@@ -41,6 +42,7 @@ export function Schedule({ m }: { m: Magazine }) {
 export function TopicEdit({ m: start, at, name: given = '' }: { m: Magazine; at: number; name?: string }) {
   const { lib, act } = useLib(), old = start.settings.categories[at], [id, setId] = useState(start.id), m = lib.magazines.find(x => x.id === id) ?? start;
   const [name, setName] = useState(old?.name ?? given), [goal, setGoal] = useState(old?.goal ?? ''), [days, setDays] = useState(old ? daysOf(start, old) : start.settings.days.length ? start.settings.days : [0, 1, 2, 3, 4, 5, 6]), [time, setTime] = useState(timeOf(start, old)), [count, setCount] = useState(old?.count || 1), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false);
+  const [own, setOwn] = useState(() => ownWriting(old, start.settings)), [same, setSame] = useState(!Object.keys(own).length);
   const list = m.settings.categories, clean = name.trim(), twin = list.find((c, i) => i !== at && c.name.toLowerCase() === clean.toLowerCase()), on = lib.magazines.filter(x => x.active);
   const put = async (categories: Topic[]) => {
     setBusy(true);
@@ -48,8 +50,8 @@ export function TopicEdit({ m: start, at, name: given = '' }: { m: Magazine; at:
     setBusy(false); return ok;
   };
   const save = async (n = count) => {
-    // A schedule equal to the magazine's own is not stored, so it keeps following the magazine.
-    const c: Topic = { name: clean, goal: goal.trim(), count: n, ...(days.join() !== m.settings.days.join() && { days }), ...(time !== m.settings.time && { time }) };
+    // What equals the magazine's own is not stored, so it keeps following the magazine.
+    const c: Topic = { name: clean, goal: goal.trim(), count: n, ...(days.join() !== m.settings.days.join() && { days }), ...(time !== m.settings.time && { time }), ...(!same && ownWriting(own, m.settings)) };
     if (!await put(old ? list.map((x, i) => i === at ? c : x) : [...list, c])) return;
     for (const r of lib.requests) if (!r.done && r.text.trim().toLowerCase() === clean.toLowerCase()) await act('DELETE', `/requests/${r.id}`);
     go(`topics/${m.id}`);
@@ -62,6 +64,7 @@ export function TopicEdit({ m: start, at, name: given = '' }: { m: Magazine; at:
     <TimePick time={time} set={setTime} zone={lib.timezone} />
     <div className="step"><div><b>Lessons each time</b><span><button aria-label="Fewer lessons" disabled={count < 2} onClick={() => setCount(count - 1)}>−</button><output>{count}</output><button aria-label="More lessons" disabled={count > 5} onClick={() => setCount(count + 1)}>+</button></span></div></div>
     <label className="lab">What do you want to get out of it?<textarea maxLength={300} placeholder="Optional. Keep my small website safe." value={goal} onChange={e => setGoal(e.target.value)} /></label>
+    <TopicWriting s={m.settings} name={m.name} own={own} set={setOwn} on={same} turn={setSame} />
     {old && <div className="two2"><button disabled={busy} onClick={() => save(old.count ? 0 : count)}>{old.count ? 'Pause topic' : 'Start again'}</button><button disabled={busy} onClick={() => setAsk(true)}>Remove</button></div>}</div>
     <Fab at="l" label="Back" onClick={() => go(`topics/${start.id}`)}>←</Fab>
     <div className="dock"><Btn disabled={busy || !clean || !!twin || !days.length || !time} onClick={() => save()}>{!clean ? 'Name your topic' : !days.length ? 'Choose a day' : old ? 'Save' : 'Add topic'}</Btn></div>

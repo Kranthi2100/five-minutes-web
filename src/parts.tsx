@@ -8,14 +8,16 @@ export const useLib = () => useContext(LibCtx);
 
 /* Choices, in the order they are shown */
 export const TEMPLATES = [['poster', 'Poster', 'Good for daily micro-lessons with punchy artwork.'], ['journal', 'Journal', 'Serif type and framed pictures for calm Sunday long reads.'], ['manual', 'Field Manual', 'Typewriter mono on tinted paper for technical recipes.'], ['cards', 'Cards', 'Rounded colour blocks for scannable weekday quick bites.'], ['broadsheet', 'Broadsheet', 'Newspaper front page for multi-topic digests.'], ['night', 'Night', 'Light type on deep black for calm late-evening reading.']] as const;
-export const TURNS = [['slide', 'Slide'], ['curl', 'Curl'], ['hinge', 'Hinge'], ['stack', 'Stack'], ['flipboard', 'Flipboard'], ['fade', 'Fade']] as const;
-export const LENGTHS = [['bites', 'Bites'], ['short', 'Short'], ['long', 'Long']] as const;
-export const VOICES = [['tutor', 'Concise Tutor', 'A tool call is just a typed JSON request.'], ['eli5', 'ELI5', 'Think of the model as a chef asking for a pan.'], ['mentor', 'Senior Mentor', 'Validate schemas before executing side effects.'], ['storyteller', 'Storyteller', 'In 2023, models first learned to reach outside text.'], ['socratic', 'Socratic', 'What happens when a tool returns an error?']] as const;
-export const LAYOUTS = [['tutorial', 'Tutorial'], ['deep dive', 'Deep Dive'], ['flashcard', 'Flashcard'], ['quiz', 'Quiz'], ['lab', 'Lab'], ['case study', 'Case Study'], ['recap', 'Recap']] as const;
+export const TURNS = [['slide', 'Slide', 'Pages move sideways, one after another.'], ['curl', 'Curl', 'The corner lifts and curls over, like paper.'], ['hinge', 'Hinge', 'The page swings open, like a book.'], ['stack', 'Stack', 'The page slides off a pile of cards.'], ['flipboard', 'Flipboard', 'The page folds in half. Swipe up for the next one.'], ['fade', 'Fade', 'The next page fades in. The calmest one.']] as const;
+export const LENGTHS = [['bites', 'Bites', 'Tiny cards, all on one page.'], ['short', 'Short', 'About 2 minutes each.'], ['long', 'Long', 'A full read over several pages.']] as const;
+export const VOICES = [['tutor', 'Concise tutor', 'Short and straight to the point.'], ['eli5', 'Like I’m five', 'Everyday comparisons and no jargon.'], ['mentor', 'Senior mentor', 'Advice from someone who has done it.'], ['storyteller', 'Storyteller', 'Teaches through a story.'], ['socratic', 'Asks questions', 'Leads you to the answer step by step.']] as const;
+export const LAYOUTS = [['tutorial', 'Tutorial', 'Explains one idea step by step.'], ['deep dive', 'Deep dive', 'Goes into one idea and why it works.'], ['flashcard', 'Flashcard', 'A question first, then a short answer.'], ['quiz', 'Quiz', 'Teaches by asking you questions.'], ['lab', 'Try it yourself', 'Gives you something small to try.'], ['case study', 'Case study', 'Shows the idea in one real example.'], ['recap', 'Recap', 'Goes over what you already read.']] as const;
+export const LEVELS = [['beginner', 'Beginner', 'Starts from zero and explains every term.'], ['intermediate', 'Intermediate', 'You know the basics, so it moves faster.'], ['advanced', 'Advanced', 'Skips the basics and goes into detail.']] as const;
+export const LANGUAGES = [['English', 'English'], ['Spanish', 'Spanish'], ['French', 'French'], ['German', 'German']] as const;
 export const fontFor = (template: string) => ({ journal: 'serif', manual: 'mono' })[template] ?? 'grotesk';
 export const defaults: Settings = {
   template: 'poster', inks: 0, artStyle: 'risograph', font: 'grotesk', cover: 'full', coverLines: true, largeNumber: true, length: 'short', split: true, turn: 'slide', textSize: 18,
-  categories: [], voice: 'tutor', layout: 'tutorial', quotes: true, code: true, takeaways: true, check: true, level: 'beginner', notes: '', days: [0, 1, 2, 3, 4, 5, 6], time: '07:30', recap: true, review: false, language: 'English',
+  categories: [], voice: 'tutor', layout: 'tutorial', quotes: true, code: true, takeaways: true, check: true, level: 'beginner', notes: '', days: [0, 1, 2, 3, 4, 5, 6], time: '07:30', recap: true, review: false, language: 'English', follow: true,
 };
 
 export const INKS = [['#b80a0a', '#1c1e1f', '#f6ecd8'], ['#1d4ed8', '#c4160f', '#f6ecd8'], ['#0b5f9e', '#d97a06', '#fdf3dc'], ['#0d6457', '#e11d54', '#f6efe2'], ['#4636c9', '#64a30d', '#f5f1e6'], ['#1c1e1f', '#ea5a0c', '#f3efe6']] as const;
@@ -74,10 +76,11 @@ export const Progress = ({ on, of }: { on: (j: number) => boolean; of: number })
 export const readHash = (x: Any) => `read/${x.id}/${isRead(x) ? 0 : nextLesson(x)}`;
 export const readLabel = (x: Any) => isRead(x) ? 'Read again' : x.lessons.some(l => l.read) ? 'Continue' : 'Start reading';
 
-export function Pick<T extends string | number>({ label, value, options, onPick, cols = 3, note, hint }: { label: string; value: T | undefined; options: readonly (readonly [T, ReactNode, ...unknown[]])[]; onPick: (v: T) => void; cols?: number; note?: ReactNode; hint?: string }) {
-  return <fieldset><legend className="lab">{label}{note && <span className="eye">{note}</span>}{hint && <small>{hint}</small>}</legend><div className={`pick c${cols}`}>{options.map(([v, t]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onPick(v)}>{t}</button>)}</div></fieldset>;
+export function Pick<T extends string | number>({ label, value, options, onPick, cols = 3, note, hint, base }: { base?: T; label: string; value: T | undefined; options: readonly (readonly [T, ReactNode, ...unknown[]])[]; onPick: (v: T) => void; cols?: number; note?: ReactNode; hint?: string }) {
+  return <fieldset><legend className="lab">{label}{note && <span className="eye">{note}</span>}{hint && <small>{hint}</small>}</legend><div className={`pick c${cols}`}>{options.map(([v, t]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onPick(v)}>{t}{v === base && <em className="def">Default</em>}</button>)}</div></fieldset>;
 }
-export const Check = ({ label, note, on, set }: { label: string; note?: string; on: boolean; set: (v: boolean) => void }) => <label className="check1"><span><b>{label}</b>{note && <small>{note}</small>}</span><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} /></label>;
+/** `base` is the starting value. A switch that differs from it says so. */
+export const Check = ({ label, note, on, set, base = on }: { label: string; note?: string; on: boolean; base?: boolean; set: (v: boolean) => void }) => <label className="check1"><span><b>{label}{on !== base && <em className="own"> · Changed</em>}</b>{note && <small>{note}</small>}</span><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} /></label>;
 export const TextSize = ({ value, set }: { value: number; set: (v: number) => void }) => <label className="size"><span className="lab">Text size<span className="eye">{value} px</span></span><span className="slide"><small>A</small><input type="range" min={14} max={24} value={value} onChange={e => set(Number(e.target.value))} /><b>A</b></span></label>;
 
 export function Answer({ l }: { l: { answer: string } }) {

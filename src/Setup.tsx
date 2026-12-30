@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { Magazine, Settings } from './api.ts';
 import { Connect } from './Writer.tsx';
 import { Btn, Cover, Fab, fontFor, go, inks, Pick, plural, sampleLook, TEMPLATES, useLib } from './parts.tsx';
+import { KINDS, Options } from './Choices.tsx';
+import { StarterCard } from './Subscribe.tsx';
 import { Glyph } from './glyphs.tsx';
 import { Pic } from './pics.tsx';
 import { sampleIssue } from './Reader.tsx';
@@ -76,6 +78,13 @@ function When({ s, save, busy, zone }: { s: Settings; save: (x: Partial<Settings
     <div className="dock mid"><Btn disabled={busy || !days.length || !time} onClick={() => save({ days, time })}>{days.length ? 'Next' : 'Choose a day'}</Btn></div></>;
 }
 
+function VoiceStep({ s, save, busy }: { s: Settings; save: (x: Partial<Settings>) => void; busy: boolean }) {
+  const [voice, setVoice] = useState(s.voice);
+  return <><h1>{KINDS.voice.ask}</h1><p>Here is one lesson told five ways. Tap to compare.</p><Options kind="voice" value={voice} s={s} onPick={setVoice} />
+    <p className="meta">Level, length and language are in Studio, whenever you want them.</p>
+    <div className="dock mid"><Btn disabled={busy} onClick={() => save({ voice })}>Next</Btn></div></>;
+}
+
 export function Setup({ step }: { step: number }) {
   const { lib, act } = useLib(), m = lib.magazines.find(x => x.active) ?? lib.magazines[0]!, s = m.settings, [busy, setBusy] = useState(false);
   const save = async (x: Partial<Settings>) => {
@@ -83,9 +92,9 @@ export function Setup({ step }: { step: number }) {
     const ok = await act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...s, ...x } });
     setBusy(false); if (ok) go(`setup/${step + 1}`);
   };
-  return <><div className={`view setup ${step === 1 ? 'one' : ''}`} key={step}><div className="steps"><div className="seg" aria-hidden="true">{[1, 2, 3, 4].map(n => <i key={n} className={n <= step ? 'on' : ''} />)}</div><span className="eye">Step {step} of 4</span></div>
-    {step === 3 && <Pic name="street" className="wide" />}{step === 4 && <Pic name="key" className="wide" />}
-    {step === 1 ? <Topics s={s} save={save} busy={busy} /> : step === 2 ? <LookStep s={s} m={m} save={save} busy={busy} /> : step === 3 ? <When s={s} save={save} busy={busy} zone={lib.timezone} /> : <><Connect onSeen={() => go('writer')} /><button className="link mid" onClick={() => go('today')}>I will do this later</button></>}
+  return <><div className={`view setup ${step === 1 ? 'one' : ''}`} key={step}><div className="steps"><div className="seg" aria-hidden="true">{[1, 2, 3, 4, 5].map(n => <i key={n} className={n <= step ? 'on' : ''} />)}</div><span className="eye">Step {step} of 5</span></div>
+    {step === 4 && <Pic name="street" className="wide" />}{step === 5 && <Pic name="key" className="wide" />}
+    {step === 1 && !lib.magazines.some(x => x.catalog) && <StarterCard />}{step === 1 ? <Topics s={s} save={save} busy={busy} /> : step === 2 ? <LookStep s={s} m={m} save={save} busy={busy} /> : step === 3 ? <VoiceStep s={s} save={save} busy={busy} /> : step === 4 ? <When s={s} save={save} busy={busy} zone={lib.timezone} /> : <><Connect onSeen={() => go('writer')} /><button className="link mid" onClick={() => go('today')}>I will do this later</button></>}
     {step === 1 && <button className="link mid" onClick={() => go('today')}>Set up later</button>}</div>
     {step > 1 && <Fab at="l" label="Back" onClick={() => go(`setup/${step - 1}`)}>←</Fab>}</>;
 }

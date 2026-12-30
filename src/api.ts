@@ -4,13 +4,15 @@ export type Lesson = Head & { body: string; quote: string; code: string; questio
 export type Look = { template?: string; turn?: string; textSize?: number };
 export type Summary = { id: string; magazine: string; date: string; number: number; title: string; length: string; draft: boolean; look: Look; feel: string | null; feedback: string; saved: boolean; inks: number; art: number; covers: string[]; lessons: Head[] };
 export type Issue = Omit<Summary, 'lessons'> & { lessons: Lesson[] };
-export type Topic = { name: string; goal: string; count: number; days?: number[]; time?: string };
+/** How lessons are written. A topic holds only what differs from its magazine. */
+export type Writing = Pick<Settings, 'voice' | 'layout' | 'level' | 'language' | 'quotes' | 'code' | 'takeaways' | 'check'>;
+export type Topic = { name: string; goal: string; count: number; days?: number[]; time?: string } & Partial<Writing>;
 export type Me = { username: string; owner: boolean };
 export type Settings = {
   template: string; inks: number; artStyle: string; font: string; cover: string; coverLines: boolean; largeNumber: boolean;
   length: string; split: boolean; turn: string; textSize: number;
   categories: Topic[]; voice: string; layout: string; quotes: boolean; code: boolean; takeaways: boolean; check: boolean; level: string; notes: string;
-  days: number[]; time: string; recap: boolean; review: boolean; language: string;
+  days: number[]; time: string; recap: boolean; review: boolean; language: string; follow: boolean;
 };
 export type Group = 'style' | 'turn' | 'length' | 'voice' | 'textSize' | 'level' | 'language';
 /** Settings shared by every magazine that has not changed them. */

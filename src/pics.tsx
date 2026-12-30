@@ -16,8 +16,3 @@ const PAGES: Record<string, React.ReactNode> = {
 };
 /** A small drawing of how a lesson layout is built. */
 export const PageThumb = ({ kind }: { kind: string }) => <svg className="thumb" viewBox="0 0 60 78" aria-hidden="true"><rect width="60" height="78" fill="#fff" /><path d="M10 10h28" stroke={K} strokeWidth="5" />{PAGES[kind]}</svg>;
-
-/** Large, plain, straight-edged planes behind every menu and settings page. They stay still and pale, so words are easy to read over them. */
-export const Backdrop = () => <svg className="backdrop" viewBox="0 0 430 900" preserveAspectRatio="none" aria-hidden="true">
-  <path d="M210 0h220v330z" fill="#f6ecd8" opacity=".7" /><path d="M0 560l290 340H0z" fill="#f6ecd8" opacity=".7" />
-</svg>;
