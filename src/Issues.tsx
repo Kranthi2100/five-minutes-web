@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Summary } from './api.ts';
-import { useTokens } from './Claude.tsx';
-import { Art, Btn, Cover, Fab, go, isRead, lookOf, minutes, monthName, plural, readHash, readLabel, shortDay, status, titleOf, sampleLook, useLib, vars } from './parts.tsx';
+import { useTokens } from './Writer.tsx';
+import { Art, Btn, Cover, Fab, go, Icon, isRead, lookOf, minutes, monthName, plural, readHash, readLabel, shortDay, status, titleOf, sampleLook, useLib, vars } from './parts.tsx';
 import { Install } from './Install.tsx';
 import { Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
 import { schedule, daysOf } from './Topics.tsx';
 
 const SAMPLE = sampleIssue('short');
-const Empty = () => <div className="empty"><Pic name="issue" className="framed" /><h2>No issues yet</h2><p>Every issue Claude writes is kept here, so you can read it again or search it.</p><Btn onClick={() => go('today')}>See what’s left to set up</Btn></div>;
+const Empty = () => <div className="empty"><Pic name="issue" className="framed" /><h2>No issues yet</h2><p>Every issue your AI writes is kept here, so you can read it again or search it.</p><Btn onClick={() => go('today')}>See what’s left to set up</Btn></div>;
 
 /** Today before the first issue: what is done, what is left, and what to expect. */
 function Start() {
@@ -17,10 +17,10 @@ function Start() {
   useEffect(() => { reload(); const t = setInterval(() => { if (!document.hidden) reload(); }, 15000); return () => clearInterval(t); }, [reload]);
   const m = lib.magazines.find(x => x.active && x.settings.categories.some(c => c.count && daysOf(x, c).length)) ?? lib.magazines.find(x => x.active) ?? lib.magazines[0]!, s = m.settings, look = sampleLook('poster');
   const topics = s.categories.some(c => c.count), days = m.active && (topics ? s.categories.some(c => c.count && daysOf(m, c).length) : !!s.days.length), left = [topics, days, !!seen].filter(x => !x).length;
-  const rows = [[topics, 'Topics chosen', 'Choose your topics', 'Choose', 'setup/1'], [days, `Schedule set. ${schedule(m)}`, m.active ? 'Set a schedule' : 'Subscribe to a magazine', m.active ? 'Set' : 'Choose', m.active ? 'setup/3' : 'magazines'], [!!seen, 'Claude is connected', list?.length ? 'Waiting for Claude’s first run' : 'Connect Claude', list?.length ? 'Check' : 'Connect', 'claude']] as const;
+  const rows = [[topics, 'Topics chosen', 'Choose your topics', 'Choose', 'setup/1'], [days, `Schedule set. ${schedule(m)}`, m.active ? 'Set a schedule' : 'Subscribe to a magazine', m.active ? 'Set' : 'Choose', m.active ? 'setup/3' : 'studio'], [!!seen, 'Your AI is connected', list?.length ? 'Waiting for your AI’s first run' : 'Connect your AI', list?.length ? 'Check' : 'Connect', 'writer']] as const;
   const first = rows.findIndex(([ok]) => !ok);
   return <><Pic name="typewriter" className="wide" /><h1>{left ? `${['', 'One step', 'Two steps', 'Three steps'][left]} left` : 'Your first issue is on its way'}</h1>
-    <p>{topics && days && !seen ? 'Connect Claude and your first issue appears here after it runs.' : left ? 'Finish these and Claude can write your first issue.' : 'It appears here after Claude’s next run on a publishing day.'}</p>
+    <p>{topics && days && !seen ? 'Connect your AI and your first issue appears here after it runs.' : left ? 'Finish these and your AI can write your first issue.' : 'It appears here after your AI’s next run on a publishing day.'}</p>
     <ul className="todo">{rows.map(([ok, done, todo, label, to], i) => <li key={to}><span className={`tick ${ok ? 'on' : ''}`} aria-hidden="true">{ok && '✓'}</span><b>{ok ? done : todo}<span className="sr">{ok ? ', done' : ', not done'}</span></b>{!ok && <button className={`mini ${i === first ? 'red' : ''}`} onClick={() => go(to)}>{label}</button>}</li>)}</ul>
     {err && <p role="alert" className="error">{err}</p>}
     <button className="taste" onClick={() => setSample(true)}><Art x={{ art: 0 }} look={{ ...look, inks: 1 }} /><span><b>Read a sample issue</b><span className="meta">See what you will get</span></span><span aria-hidden="true">→</span></button>
@@ -36,7 +36,7 @@ export function Today() {
   const many = day.length > 1;
   return <div className={`today ${many ? 'many' : ''}`}>{review}{many && <p className="count"><b>{day[0]!.date === lib.today ? 'Today' : shortDay(day[0]!.date)}, {Math.min(at + 1, day.length)} of {day.length}</b><span className="dots" aria-hidden="true">{day.map((x, i) => <i key={x.id} className={i === at ? 'on' : ''} />)}</span></p>}
     <div className="covers" onScroll={e => { const r = e.currentTarget; setAt(Math.round(r.scrollLeft / (r.firstElementChild as HTMLElement).offsetWidth)); }}>{day.map(x => { const m = mag(x.magazine), look = lookOf(x, m); return <section key={x.id} className={`big t-${look.template} f-${look.font}`} style={vars(look.inks)}>
-      <div className="bighead"><b>{m.name}</b><span>{!many && x.date !== lib.today && `${shortDay(x.date)} · `}No. {x.number}</span></div><button className="bigart" tabIndex={-1} aria-hidden="true" onClick={() => go(readHash(x))}><Art x={x} look={look} /></button>
+      <div className="bighead"><b>{m.name}</b><span>{!many && x.date !== lib.today && `${shortDay(x.date)} · `}No. {x.number}<button className="gear" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Icon name="gear" /></button></span></div><button className="bigart" tabIndex={-1} aria-hidden="true" onClick={() => go(readHash(x))}><Art x={x} look={look} /></button>
       <div className="bigfoot"><h1>{titleOf(x)}</h1><button className="link" onClick={() => open(x)}>{plural(x.lessons.length, 'lesson')}, {minutes(x)} min</button><Btn className="pill wide" onClick={() => go(readHash(x))}>{isRead(x) ? 'Read again' : x.lessons.some(o => o.read) ? 'Continue' : 'Read'}</Btn></div></section>; })}</div><Install /></div>;
 }
 
@@ -76,6 +76,7 @@ export function Detail({ x }: { x: Summary }) {
     {x.draft && <p className="note"><b>Draft</b> Read it through, then publish or delete it.</p>}
     {x.lessons.map((l, j) => <button key={j} className="row" onClick={() => go(`read/${x.id}/${j}`)}><span className={`dot ${l.read ? 'read' : ''}`}>{l.read && '✓'}</span><span><b>{l.title}</b><span className="meta">{l.topic} · {l.minutes} min</span></span><span aria-hidden="true">→</span></button>)}
     <div className="bar">{older ? <button className="link" onClick={() => open(older)}>← No. {older.number}</button> : <span className="meta">First issue</span>}{newer ? <button className="link" onClick={() => open(newer)}>No. {newer.number} →</button> : <span className="meta">Newest issue</span>}</div>
+    <button className="line1" onClick={() => go(`magazine/${m.id}`)}><span><b>Magazine settings</b><small>{m.name}</small></span><Icon name="gear" /></button>
     <button className="link red" onClick={() => box.current?.showModal()}>Delete issue</button></div></div>
     <Fab at="l" label="Library" onClick={() => go('library')}>←</Fab><Fab at="r w" label={x.saved ? 'Remove from saved' : 'Save issue'} aria-pressed={x.saved} onClick={() => act('PUT', `/issues/${x.id}/saved`, { saved: !x.saved })}>{x.saved ? 'Saved ✓' : 'Save'}</Fab>
     <div className="dock">{x.draft && <Btn onClick={() => act('POST', `/issues/${x.id}/publish`)}>Publish</Btn>}<Btn two={x.draft} onClick={() => go(readHash(x))}>{x.draft ? 'Preview' : `${readLabel(x)} →`}</Btn></div>

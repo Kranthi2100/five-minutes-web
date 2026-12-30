@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Magazine, Settings } from './api.ts';
-import { Connect } from './Claude.tsx';
+import { Connect } from './Writer.tsx';
 import { Art, Btn, Cover, Fab, fontFor, go, inks, Pick, plural, sampleLook, TEMPLATES, useLib } from './parts.tsx';
 import { Pic } from './pics.tsx';
 import { sampleIssue } from './Reader.tsx';
@@ -13,7 +13,7 @@ export const Info = ({ children }: { children: ReactNode }) => <p className="inf
 
 /** The three-step loop, shown before an account exists. */
 export const HowItWorks = ({ onBack, onNext, next }: { onBack: () => void; onNext: () => void; next: string }) => <><div className="view editor"><h1>How it works</h1>
-  <ol className="loop">{([['choose', 'You choose', 'Pick topics, a look and publishing days.'], ['write', 'Claude writes', 'Claude reads your choices and sends a new issue.'], ['read', 'You read', 'Say what was too easy or too hard. The next issue uses it.']] as const).map(([p, t, about], i) => <li key={p}><Pic name={p} /><div><h2>{i + 1} {t}</h2><p>{about}</p></div></li>)}</ol>
+  <ol className="loop">{([['choose', 'You choose', 'Pick topics, a look and publishing days.'], ['write', 'Your AI writes', 'Your AI reads your choices and sends a new issue.'], ['read', 'You read', 'Say what was too easy or too hard. The next issue uses it.']] as const).map(([p, t, about], i) => <li key={p}><Pic name={p} /><div><h2>{i + 1} {t}</h2><p>{about}</p></div></li>)}</ol>
   <p className="again"><span aria-hidden="true">↻</span> Then it starts again with your next issue.</p></div>
   <Fab at="l" label="Back" onClick={onBack}>←</Fab><div className="dock mid"><Btn onClick={onNext}>{next}</Btn></div></>;
 
@@ -71,7 +71,7 @@ function When({ s, save, busy, zone }: { s: Settings; save: (x: Partial<Settings
   const [days, setDays] = useState(s.days), [time, setTime] = useState(s.time);
   return <><h1>When should it arrive?</h1><div className="lab">Days</div><DayPick days={days} set={setDays} />
     <TimePick time={time} set={setTime} zone={zone} /><p className="meta">Each topic can have its own days and time later, in Studio.</p>
-    <Info>Claude has to run before this time. The next step shows you how.</Info>
+    <Info>Your AI has to run before this time. The next step shows you how.</Info>
     <div className="dock mid"><Btn disabled={busy || !days.length || !time} onClick={() => save({ days, time })}>{days.length ? 'Next' : 'Choose a day'}</Btn></div></>;
 }
 
@@ -84,7 +84,7 @@ export function Setup({ step }: { step: number }) {
   };
   return <><div className={`view setup ${step === 1 ? 'one' : ''}`} key={step}><div className="steps"><div className="seg" aria-hidden="true">{[1, 2, 3, 4].map(n => <i key={n} className={n <= step ? 'on' : ''} />)}</div><span className="eye">Step {step} of 4</span></div>
     {step === 3 && <Pic name="street" className="wide" />}{step === 4 && <Pic name="key" className="wide" />}
-    {step === 1 ? <Topics s={s} save={save} busy={busy} /> : step === 2 ? <LookStep s={s} m={m} save={save} busy={busy} /> : step === 3 ? <When s={s} save={save} busy={busy} zone={lib.timezone} /> : <><Connect onSeen={() => go('claude')} /><button className="link mid" onClick={() => go('today')}>I will do this later</button></>}
+    {step === 1 ? <Topics s={s} save={save} busy={busy} /> : step === 2 ? <LookStep s={s} m={m} save={save} busy={busy} /> : step === 3 ? <When s={s} save={save} busy={busy} zone={lib.timezone} /> : <><Connect onSeen={() => go('writer')} /><button className="link mid" onClick={() => go('today')}>I will do this later</button></>}
     {step === 1 && <button className="link mid" onClick={() => go('today')}>Set up later</button>}</div>
     {step > 1 && <Fab at="l" label="Back" onClick={() => go(`setup/${step - 1}`)}>←</Fab>}</>;
 }

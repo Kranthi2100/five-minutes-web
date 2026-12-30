@@ -33,6 +33,8 @@ export const minutes = (x: Any) => x.lessons.reduce((n, l) => n + l.minutes, 0);
 export const status = (x: Any) => x.draft ? 'Draft' : isRead(x) ? 'Read' : x.lessons.some(l => l.read) ? 'Reading' : 'Unread';
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const go = (to: string) => { location.hash = to; };
+/** Where Back goes: the main screen a settings page was opened from, and the list a planned issue was opened from. */
+export const home = { at: 'studio', plan: 'plan' };
 export const lookOf = (x: Any, m: { settings: Settings }): Settings => ({ ...m.settings, ...x.look, ...(x.look.template && { font: fontFor(x.look.template) }), inks: x.inks });
 
 /** Artwork drawn from numbers: two inks, six compositions, four print styles, no image files. */
@@ -61,6 +63,11 @@ export function Cover({ x, m, look = lookOf(x, m) }: { x: Any; m: Pick<Magazine,
     <div className="cvf"><div><b>{titleOf(x)}</b>{look.coverLines && x.lessons.length > 1 && <small>{x.lessons.filter(l => l.title !== titleOf(x)).slice(0, 3).map(l => l.title).join(' · ')}</small>}</div>{look.largeNumber && <i>{x.number}</i>}</div></div></div>;
 }
 
+const ICONS = {
+  today: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h3', library: 'M4 4h4v16H4zM8 6h4v14H8zM13 6.5l3.8-1L20.5 19l-3.8 1z', studio: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  gear: 'M10.2 5.2L10.4 2.1L13.6 2.1L13.8 5.2L15.5 5.9L17.9 3.9L20.1 6.1L18.1 8.5L18.8 10.2L21.9 10.4L21.9 13.6L18.8 13.8L18.1 15.5L20.1 17.9L17.9 20.1L15.5 18.1L13.8 18.8L13.6 21.9L10.4 21.9L10.2 18.8L8.5 18.1L6.1 20.1L3.9 17.9L5.9 15.5L5.2 13.8L2.1 13.6L2.1 10.4L5.2 10.2L5.9 8.5L3.9 6.1L6.1 3.9L8.5 5.9ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
+};
+export const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;
 export const Btn = ({ two, className = '', ...p }: { two?: boolean } & React.ComponentProps<'button'>) => <button type="button" {...p} className={`btn ${two ? 'two' : ''} ${className}`} />;
 export const Fab = ({ at, label, ...p }: { at: string; label: string } & React.ComponentProps<'button'>) => <button type="button" {...p} className={`fab ${at}`} aria-label={label} />;
 export const Progress = ({ on, of }: { on: (j: number) => boolean; of: number }) => <div className="seg" aria-hidden="true">{Array.from({ length: of }, (_, j) => <i key={j} className={on(j) ? 'on' : ''} />)}</div>;

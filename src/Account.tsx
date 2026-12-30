@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, say, type Me } from './api.ts';
-import { when } from './Claude.tsx';
+import { when } from './Writer.tsx';
 import { Btn, Fab, go, plural, useLib } from './parts.tsx';
 import { Pic } from './pics.tsx';
 import { Info } from './Setup.tsx';
@@ -30,7 +30,7 @@ export function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
       <label className="set pic1 pickfile"><Pic name="magazine" /><span><b>Bring back a backup</b><small>Adds what is missing. Nothing is replaced.</small></span><span aria-hidden="true">→</span><input type="file" accept=".json,application/json" disabled={busy} onChange={e => { bring(e.target.files?.[0]); e.target.value = ''; }} /></label>
       {me.owner && <button className="set pic1" onClick={() => go('people')}><Pic name="languages" /><span><b>People</b><small>Invite someone to their own library</small></span><span aria-hidden="true">→</span></button>}</div>
     <p role="status" className="meta">{note}</p>{err && <p role="alert" className="error">{err}</p>}
-    <Info>A backup holds your magazines, issues, progress and plans. It never holds your password or Claude’s key.</Info>
+    <Info>A backup holds your magazines, issues, progress and plans. It never holds your password or your AI’s key.</Info>
     <Btn two className="pill wide" onClick={onSignOut}>Sign out</Btn></div><Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab></>;
 }
 
@@ -40,7 +40,7 @@ export function PeoplePage() {
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<unknown>) => { setErr(''); try { await f(); await load(); } catch (e) { setErr(say(e)); } };
   const share = async () => { try { if (matchMedia('(pointer: coarse)').matches && navigator.share) await navigator.share({ title: 'Five Minutes', url: link }); else { await navigator.clipboard.writeText(link); setNote('Link copied.'); } } catch (e) { if ((e as Error).name !== 'AbortError') setNote('Press and hold the link to copy it.'); } };
-  return <><div className="view editor titled"><h1>People</h1><p className="meta">Each person gets a private library and connects their own Claude.</p>
+  return <><div className="view editor titled"><h1>People</h1><p className="meta">Each person gets a private library and connects their own AI.</p>
     {link ? <div className="made"><h3>Your invite link</h3><p>It works once, for 7 days. Send it only to the person you are inviting.</p><code>{link}</code><Btn className="pill wide" onClick={share}>Send the link</Btn><p className="meta" role="status">{note || 'It is not shown again after you leave this page.'}</p></div>
       : <Btn className="pill wide" onClick={() => run(async () => setLink(`${location.origin}/#join/${(await api<{ code: string }>('POST', '/invites')).code}`))}>Create an invite link</Btn>}
     {err && <p role="alert" className="error">{err}</p>}

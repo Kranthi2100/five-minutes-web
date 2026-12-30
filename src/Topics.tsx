@@ -7,7 +7,7 @@ export const daysOf = (m: Magazine, c: Topic) => c.days ?? m.settings.days;
 export const timeOf = (m: Magazine, c?: Topic) => c?.time ?? m.settings.time;
 /** Topics due on a date, grouped by the time they arrive. */
 export const topicsOn = (m: Magazine, date: string) => m.settings.categories.filter(c => c.count && daysOf(m, c).includes(weekday(date))).sort((a, b) => timeOf(m, a).localeCompare(timeOf(m, b)));
-/** The earliest time anything arrives, which is when Claude has to be done. */
+/** The earliest time anything arrives, which is when your AI has to be done. */
 export const firstTime = (list: Magazine[]) => list.filter(m => m.active).flatMap(m => m.settings.categories.filter(c => c.count && daysOf(m, c).length).map(c => timeOf(m, c))).sort()[0];
 export const schedule = (m: Magazine) => {
   const all = [...new Set(m.settings.categories.filter(c => c.count).map(c => `${daysText(daysOf(m, c))}, ${timeOf(m, c)}`))];
@@ -16,15 +16,15 @@ export const schedule = (m: Magazine) => {
 /** Topics an issue of today already covers, whether it is out or still waiting for its time. */
 export const covered = (lib: Lib, m: Magazine) => new Set([...lib.issues.filter(i => i.magazine === m.id && i.date === lib.today).flatMap(i => [...i.covers, ...i.lessons.map(l => l.topic.toLowerCase())]), ...lib.arriving.filter(i => i.magazine === m.id && i.date === lib.today).flatMap(i => i.covers)]);
 
-export function Topics({ m, from }: { m: Magazine; from?: string }) {
-  const { lib } = useLib(), list = m.settings.categories, back = from ? `magazine/${m.id}` : `studio/${m.id}`, first = firstTime(lib.magazines), done = covered(lib, m), now = topicsOn(m, lib.today).filter(c => !done.has(c.name.toLowerCase()));
+export function Topics({ m }: { m: Magazine }) {
+  const { lib } = useLib(), list = m.settings.categories, first = firstTime(lib.magazines), done = covered(lib, m), now = topicsOn(m, lib.today).filter(c => !done.has(c.name.toLowerCase()));
   return <><div className="view editor titled"><h1>Topics</h1><p className="meta">{m.name}. Each topic has its own days and time.</p>
     <div className="rows">{list.map((c, i) => <button className="set" key={c.name} onClick={() => go(`topic/${m.id}/${i}`)}><span><b>{c.name}</b><small>{!c.count ? 'Paused' : `${daysText(daysOf(m, c))}${daysOf(m, c).length ? `, ${timeOf(m, c)}` : ''} · ${plural(c.count, 'lesson')}`}</small></span><span aria-hidden="true">→</span></button>)}</div>
-    {!list.length && <p>Add your first topic, so Claude knows what to write about.</p>}
+    {!list.length && <p>Add your first topic, so your AI knows what to write about.</p>}
     {list.length < 12 && <Btn className="pill wide" onClick={() => go(`topic/${m.id}/new`)}>+ New topic</Btn>}
-    {now.length > 0 && m.active && <Info>{now.map(c => c.name).join(', ')} {now.length === 1 ? 'is' : 'are'} due today. Claude writes {now.length === 1 ? 'it' : 'them'} on its next run. To get {now.length === 1 ? 'it' : 'them'} sooner, ask Claude to run now.</Info>}
-    {first && <p className="meta">Claude can write the whole day in one run before {first}. Each issue then appears at its own time.</p>}</div>
-    <Fab at="l" label="Back" onClick={() => go(back)}>←</Fab></>;
+    {now.length > 0 && m.active && <Info>{now.map(c => c.name).join(', ')} {now.length === 1 ? 'is' : 'are'} due today. Your AI writes {now.length === 1 ? 'it' : 'them'} on its next run. To get {now.length === 1 ? 'it' : 'them'} sooner, ask your AI to run now.</Info>}
+    {first && <p className="meta">Your AI can write the whole day in one run before {first}. Each issue then appears at its own time.</p>}</div>
+    <Fab at="l" label="Back" onClick={() => go(`magazine/${m.id}`)}>←</Fab></>;
 }
 
 export function TopicEdit({ m: start, at, name: given = '' }: { m: Magazine; at: number; name?: string }) {
@@ -54,5 +54,5 @@ export function TopicEdit({ m: start, at, name: given = '' }: { m: Magazine; at:
     {old && <div className="two2"><button disabled={busy} onClick={() => save(old.count ? 0 : count)}>{old.count ? 'Pause topic' : 'Start again'}</button><button disabled={busy} onClick={() => setAsk(true)}>Remove</button></div>}</div>
     <Fab at="l" label="Back" onClick={() => go(`topics/${start.id}`)}>←</Fab>
     <div className="dock"><Btn disabled={busy || !clean || !!twin || !days.length || !time} onClick={() => save()}>{!clean ? 'Name your topic' : !days.length ? 'Choose a day' : old ? 'Save' : 'Add topic'}</Btn></div>
-    {ask && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setAsk(false)}><h2>Remove {old!.name}?</h2><p>Claude stops writing about it. Issues you already have stay.</p><Btn disabled={busy} onClick={async () => { if (await put(list.filter((_, i) => i !== at))) go(`topics/${m.id}`); }}>Remove</Btn><Btn two onClick={() => setAsk(false)}>Cancel</Btn></dialog>}</>;
+    {ask && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setAsk(false)}><h2>Remove {old!.name}?</h2><p>Your AI stops writing about it. Issues you already have stay.</p><Btn disabled={busy} onClick={async () => { if (await put(list.filter((_, i) => i !== at))) go(`topics/${m.id}`); }}>Remove</Btn><Btn two onClick={() => setAsk(false)}>Cancel</Btn></dialog>}</>;
 }

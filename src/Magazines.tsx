@@ -3,22 +3,11 @@ import type { Magazine, Settings } from './api.ts';
 import { Art, Btn, Check, Cover, defaults, Fab, fontFor, go, inks, LAYOUTS, LENGTHS, Pick, plural, sampleLook, TEMPLATES, TextSize, TURNS, useLib, VOICES } from './parts.tsx';
 import { PageThumb, Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
-import { Face } from './Subscribe.tsx';
-import { schedule, timeOf } from './Topics.tsx';
+import { timeOf } from './Topics.tsx';
 import { DayPick, daysText, Info, TimePick } from './Setup.tsx';
 
 const nameOf = (list: readonly (readonly [string, string, ...unknown[]])[], v: string) => list.find(o => o[0] === v)?.[1] ?? v;
 const demo = (length = 'short') => ({ ...sampleIssue(length), number: 12 });
-
-export function Magazines() {
-  const { lib } = useLib(), on = lib.magazines.filter(m => m.active), off = lib.magazines.filter(m => !m.active);
-  const row = (m: Magazine) => <button key={m.id} className="set pic1" onClick={() => go(`magazine/${m.id}`)}><Face m={m} /><span><b>{m.name}</b><small>{m.active ? `${schedule(m)} · ${m.settings.categories.filter(c => c.count).map(c => c.name).join(', ') || 'No topics yet'}` : 'Subscribe again at any time'}</small></span><span aria-hidden="true">→</span></button>;
-  return <><div className="view editor titled"><h1>My magazines</h1><p className="meta">{on.length ? `You subscribe to ${on.length}.` : 'You have no magazines right now.'}</p><div className="rows">{on.map(row)}</div>
-    <Btn className="pill wide" onClick={() => go('add')}>+ Add a magazine</Btn>
-    {lib.magazines.length > 1 && <Btn two className="pill wide" onClick={() => go('usual')}>My usual settings</Btn>}
-    {off.length > 0 && <><div className="head"><h2>Unsubscribed</h2></div><div className="rows">{off.map(row)}</div></>}</div>
-    <Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab></>;
-}
 
 export function Templates() {
   const { act, lib } = useLib(), { turn, voice, textSize, level, language } = lib.usual, [sample, setSample] = useState('');
@@ -35,8 +24,8 @@ export function Templates() {
 }
 
 const TABS = ['Look', 'Reading', 'Content', 'Schedule'] as const;
-export function Customise({ m, start, from }: { m: Magazine; start?: string; from?: string }) {
-  const { lib, act } = useLib(), [s, setS] = useState(m.settings), [name, setName] = useState(m.name), [tab, setTab] = useState<typeof TABS[number]>(TABS.find(t => t === start) ?? 'Look'), back = from ? `magazine/${m.id}` : start ? `studio/${m.id}` : 'magazines', [dirty, setDirty] = useState(false), [trying, setTrying] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLDialogElement>(null);
+export function Customise({ m, start }: { m: Magazine; start?: string }) {
+  const { lib, act } = useLib(), [s, setS] = useState(m.settings), [name, setName] = useState(m.name), [tab, setTab] = useState<typeof TABS[number]>(TABS.find(t => t === start) ?? 'Look'), back = `magazine/${m.id}`, [dirty, setDirty] = useState(false), [trying, setTrying] = useState(false), [busy, setBusy] = useState(false), box = useRef<HTMLDialogElement>(null);
   const set = (x: Partial<Settings>) => { setS({ ...s, ...x }); setDirty(true); };
   const total = s.categories.reduce((n, c) => n + c.count, 0), latest = lib.issues.find(i => i.magazine === m.id), x = latest ? { ...latest, inks: s.inks } : { ...demo(), inks: s.inks };
   const save = async () => {
@@ -59,16 +48,16 @@ export function Customise({ m, start, from }: { m: Magazine; start?: string; fro
       {tab === 'Reading' && <><Pick label="Length" hint="How much there is to read in each lesson." cols={1} value={s.length} options={[['bites', <span className="opt"><b>Bites</b><small>All on one page</small></span>], ['short', <span className="opt"><b>Short</b><small>About 2 min each</small></span>], ['long', <span className="opt"><b>Long</b><small>A full read, several pages</small></span>]]} onPick={length => set({ length })} />
         <Check label="Fit pages to the screen" note="Turn this off to scroll one long page" on={s.split} set={split => set({ split })} />
         <Pick label="Page turn animation" note={<button type="button" className="mini" onClick={() => setTrying(true)}>Try it</button>} value={s.turn} options={TURNS} onPick={turn => set({ turn })} /><TextSize value={s.textSize} set={textSize => set({ textSize })} /></>}
-      {tab === 'Content' && <><button className="line1" disabled={busy} onClick={async () => { if (!dirty || await save()) go(`topics/${m.id}/m`); }}><span><b>Topics</b><small>{s.categories.filter(c => c.count).map(c => c.name).join(', ') || 'Choose some'}</small></span><span aria-hidden="true">→</span></button>
-        <Pick label="Voice" hint="How Claude explains things." cols={1} value={s.voice} options={VOICES.map(([v, t, eg]) => [v, <span className="opt who"><Pic name={`voice-${v}`} /><span><b>{t}</b><small>“{eg}”</small></span></span>] as const)} onPick={voice => set({ voice })} />
+      {tab === 'Content' && <><button className="line1" disabled={busy} onClick={async () => { if (!dirty || await save()) go(`topics/${m.id}`); }}><span><b>Topics</b><small>{s.categories.filter(c => c.count).map(c => c.name).join(', ') || 'Choose some'}</small></span><span aria-hidden="true">→</span></button>
+        <Pick label="Voice" hint="How your AI explains things." cols={1} value={s.voice} options={VOICES.map(([v, t, eg]) => [v, <span className="opt who"><Pic name={`voice-${v}`} /><span><b>{t}</b><small>“{eg}”</small></span></span>] as const)} onPick={voice => set({ voice })} />
         <Pick label="Lesson layout" hint="How each lesson is built." value={s.layout} options={LAYOUTS.map(([v, t]) => [v, <span className="lay"><PageThumb kind={v} />{t}</span>] as const)} onPick={layout => set({ layout })} />
         <Pick label="Level" hint="How much you already know." value={s.level} options={[['beginner', 'Beginner'], ['intermediate', 'Middle'], ['advanced', 'Advanced']]} onPick={level => set({ level })} />
         <div className="lab">Include in lessons</div><Check label="Pull quotes" on={s.quotes} set={quotes => set({ quotes })} /><Check label="Code examples" on={s.code} set={code => set({ code })} /><Check label="Key takeaways" on={s.takeaways} set={takeaways => set({ takeaways })} /><Check label="Quick check" on={s.check} set={check => set({ check })} />
-        <label className="lab">Anything else Claude should know<textarea maxLength={1000} placeholder="Use Python examples. Keep the theory light." value={s.notes} onChange={e => set({ notes: e.target.value })} /></label></>}
+        <label className="lab">Anything else your AI should know<textarea maxLength={1000} placeholder="Use Python examples. Keep the theory light." value={s.notes} onChange={e => set({ notes: e.target.value })} /></label></>}
       {tab === 'Schedule' && <><fieldset><legend className="lab">Usual days<small>For topics without their own schedule.</small></legend><DayPick days={s.days} set={days => set({ days })} /></fieldset>
         <TimePick time={s.time} set={time => time && set({ time })} zone={lib.timezone} />
         {s.categories.some(c => c.days || c.time) && <p className="meta">Own schedule: {s.categories.filter(c => c.days || c.time).map(c => `${c.name}, ${daysText(c.days ?? s.days)} ${timeOf({ ...m, settings: s }, c)}`).join('; ')}</p>}
-        <Info>Claude writes only when it runs. Set it to run every day, shortly before your earliest time.</Info>
+        <Info>Your AI writes only when it runs. Set it to run every day, shortly before your earliest time.</Info>
         <Check label="Recap every 7th issue" note="Weave recent lessons into a review" on={s.recap} set={recap => set({ recap })} /><Check label="Let me review before publishing" note="Hold new issues as drafts until you approve" on={s.review} set={review => set({ review })} />
         <Pick label="Language" cols={2} value={s.language} options={['English', 'Spanish', 'French', 'German'].map(l => [l, l] as const)} onPick={language => set({ language })} /></>}</div></div>
     <Fab at="l" label="Back" onClick={() => dirty ? box.current?.showModal() : go(back)}>←</Fab>

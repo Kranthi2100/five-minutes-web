@@ -1,28 +1,27 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Settings } from './api.ts';
-import { useTokens } from './Claude.tsx';
+import type { Magazine, Settings } from './api.ts';
+import { useTokens } from './Writer.tsx';
 import { Art, Btn, Fab, fontFor, go, longDay, plural, sampleLook, TEMPLATES, useLib, vars } from './parts.tsx';
 import { upcoming } from './Plan.tsx';
 import { Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
+import { Face } from './Subscribe.tsx';
 import { schedule } from './Topics.tsx';
 
-/** Everything that can be changed, one tap away. */
-export function Studio({ id }: { id: string }) {
-  const { lib } = useLib(), { list, seen } = useTokens(), on = lib.magazines.filter(x => x.active);
-  const m = lib.magazines.find(x => x.id === id) ?? on[0] ?? lib.magazines[0]!, s = m.settings, next = upcoming(lib).find(x => x.status !== 'skipped');
-  const topics = s.categories.filter(c => c.count).map(c => c.name).join(', ');
-  const tiles = [['agents', 'Topics', topics || 'Choose some', `topics/${m.id}`], ['magazine', 'Style', TEMPLATES.find(([t]) => t === s.template)?.[1], `style/${m.id}`],
-    ['step-clock', 'Schedule', schedule(m), `customise/${m.id}/Schedule`], ['connected', 'Claude', !list ? ' ' : seen ? 'Connected' : 'Not connected', 'claude']] as const;
+/** Your magazines, and what they share. Each magazine's own settings are on its own screen. */
+export function Studio() {
+  const { lib } = useLib(), { list, seen } = useTokens(), on = lib.magazines.filter(x => x.active), off = lib.magazines.filter(x => !x.active), next = upcoming(lib).find(x => x.status !== 'skipped');
+  const row = (m: Magazine) => <button key={m.id} className="set pic1" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Face m={m} /><span><b>{m.name}</b><small>{m.active ? schedule(m) : 'Subscribe again at any time'}</small></span><span aria-hidden="true">→</span></button>;
   return <div className="view studio"><div className="bar"><h1>Studio</h1><button className="link" onClick={() => go('guide')}>Guide</button></div>
-    {on.length > 1 ? <div className="chips">{on.map(x => <button key={x.id} aria-pressed={x === m} onClick={() => go(`studio/${x.id}`)}>{x.name}</button>)}</div> : <p className="meta">Everything you can change.</p>}
-    <div className="tiles">{tiles.map(([p, t, v, to]) => <button key={t} onClick={() => go(to)}><Pic name={p} /><b>{t}<small>{v}</small></b></button>)}</div>
-    <Btn className="pill wide" onClick={() => go(`topic/${m.id}/new`)}>+ New topic</Btn>
-    <button className="line1" onClick={() => go('plan')}><span><b>Coming next</b><small>{next ? `${longDay(next.date)}, ${plural(next.data.lessons.length, 'lesson')}` : 'Nothing planned yet'}</small></span><span aria-hidden="true">→</span></button>
-    <button className="line1" onClick={() => go('magazines')}><span><b>Magazines</b><small>{on.length > 1 ? `You subscribe to ${on.length}` : 'Add another one'}</small></span><span aria-hidden="true">→</span></button>
+    <div className="head"><h2>My magazines</h2></div>{on.length ? <div className="rows">{on.map(row)}</div> : <p>You have no magazines right now.</p>}
+    <Btn two className="pill wide" onClick={() => go('add')}>+ Add a magazine</Btn>
+    <div className="head"><h2>For all magazines</h2></div>
+    <button className="line1" onClick={() => go('plan')}><span><b>All upcoming issues</b><small>{next ? `${longDay(next.date)}, ${plural(next.data.lessons.length, 'lesson')}` : 'Nothing planned yet'}</small></span><span aria-hidden="true">→</span></button>
+    <button className="line1" onClick={() => go('writer')}><span><b>AI writer</b><small>{!list ? ' ' : seen ? 'Connected' : 'Not connected'}</small></span><span aria-hidden="true">→</span></button>
     {lib.magazines.length > 1 && <button className="line1" onClick={() => go('usual')}><span><b>My usual settings</b><small>Change all your magazines at once</small></span><span aria-hidden="true">→</span></button>}
-    <button className="line1" onClick={() => go('account')}><span><b>Account</b><small>Backup, people and sign out</small></span><span aria-hidden="true">→</span></button></div>;
+    <button className="line1" onClick={() => go('account')}><span><b>Account</b><small>Backup, people and sign out</small></span><span aria-hidden="true">→</span></button>
+    {off.length > 0 && <><div className="head"><h2>Unsubscribed</h2></div><div className="rows">{off.map(row)}</div></>}</div>;
 }
 
 /** Page styles shown as real pages, so the difference is in the layout and not only the colour. */

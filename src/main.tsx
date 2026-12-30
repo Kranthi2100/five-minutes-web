@@ -4,11 +4,11 @@ import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent }
 import { createRoot } from 'react-dom/client';
 import { api, ApiError, say, type Issue, type Lib, type Group, type Look, type Me, type Summary } from './api.ts';
 import { Account, PeoplePage } from './Account.tsx';
-import { Claude } from './Claude.tsx';
+import { Writer } from './Writer.tsx';
 import { Guide } from './Guide.tsx';
 import { Detail, Library as Shelf, Today } from './Issues.tsx';
-import { Customise, Magazines, Templates } from './Magazines.tsx';
-import { Btn, fontFor, go, sampleLook, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
+import { Customise, Templates } from './Magazines.tsx';
+import { Btn, fontFor, go, home, Icon, sampleLook, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
 import { Editor, Plan } from './Plan.tsx';
 import { Pic } from './pics.tsx';
 import { Reader } from './Reader.tsx';
@@ -23,7 +23,7 @@ function useHash() {
   return h.split('/');
 }
 const NAV = [['today', 'Today'], ['library', 'Library'], ['studio', 'Studio']] as const;
-const Nav = ({ at }: { at: string }) => <nav className="nav">{NAV.map(([v, t]) => <button key={v} aria-current={at === v ? 'page' : undefined} onClick={() => go(v)}>{t}</button>)}</nav>;
+const Nav = ({ at }: { at: string }) => <nav className="nav">{NAV.map(([v, t]) => <button key={v} aria-current={at === v ? 'page' : undefined} onClick={() => go(v)}><Icon name={v} />{t}</button>)}</nav>;
 
 function SignIn({ onDone }: { onDone: () => void }) {
   // An invite travels after the #, so it is never sent to the server in an address or kept in its logs.
@@ -42,7 +42,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
     <p className="meta">At least 12 characters. There is no reset by email, so keep it in a password manager.</p>
     {err && <p role="alert" className="error">{err}</p>}<Btn type="submit" disabled={busy}>Create library<span aria-hidden="true">→</span></Btn><button type="button" className="link mid" onClick={() => { setErr(''); setInvite(''); setPage('form'); go('today'); }}>I already have an account</button></form></div>;
   if (page === 'how') return <HowItWorks onBack={() => setPage(open ? '' : 'form')} onNext={() => setPage('form')} next={open ? 'Set up my magazine' : 'Sign in'} />;
-  if (open && !page) return <div className="view flush welcome"><Pic name="welcome" className="tall" /><div className="pad"><p className="eye">Five Minutes</p><h1>A magazine about what you want to learn</h1><p>You choose the topics. Claude writes each issue. You read it in about five minutes.</p>
+  if (open && !page) return <div className="view flush welcome"><Pic name="welcome" className="tall" /><div className="pad"><p className="eye">Five Minutes</p><h1>A magazine about what you want to learn</h1><p>You choose the topics. Your AI writes each issue. You read it in about five minutes.</p>
     <Btn className="pill wide" onClick={() => setPage('how')}>See how it works</Btn>{!coded && <button className="link mid" onClick={() => { setFresh(false); setPage('form'); }}>Sign in</button>}</div></div>;
   return <div className="view flush"><Pic name="welcome" className="wide" /><form className="pad" onSubmit={submit}><h1 className="t32">{fresh ? 'Create your library' : 'Five Minutes'}</h1><p>{fresh ? 'Only you can open it. Next, you choose your topics.' : 'Sign in to your library.'}</p>
     <label className="lab" htmlFor="u">Username</label><input id="u" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={40} />
@@ -90,17 +90,20 @@ function Library({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const toast = err && <div className="toast" role="alert"><span>{err}</span><button onClick={() => { setErr(''); load(); }}>OK</button></div>;
   if (!lib || !ctx) return <><div className="view"><p className="meta">Opening your library</p></div>{toast}</>;
 
+  // Settings open from a cover, an issue or Studio, so Back returns to whichever it was.
+  if (view === 'coming') home.plan = `coming/${a}`; else if (view === 'studio' || view === 'plan' && !a) home.plan = 'plan';
+  if (view === 'issue') home.at = `issue/${a}`; else if (!view || NAV.some(([v]) => v === view) || view === 'magazines') home.at = view || 'today';
   const issue = lib.issues.find(x => x.id === a), row = lib.plans.find(p => p.id === a), m = a === 'newest' ? lib.magazines.at(-1) : lib.magazines.find(x => x.id === a);
   const at = view === 'issues' ? 'library' : view === 'plan' || view === 'magazines' ? 'studio' : NAV.some(([v]) => v === view) ? view : 'today';
   const screen = view === 'read' && issue ? <Reading key={hashKey(a, b)} x={issue} lesson={parseInt(b) || 0} onRead={onRead} />
     : view === 'issue' && issue ? <Detail key={a} x={issue} />
     : view === 'setup' ? <Setup step={Math.min(4, Math.max(1, parseInt(a) || 1))} /> : view === 'guide' ? <Guide />
-    : view === 'new' ? <Editor key="new" /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
-    : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} start={b} from={c} /> : view === 'style' && m ? <Style key={m.id} s={m.settings} back={`studio/${m.id}`} onUse={async x => { if (await act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...m.settings, ...x } })) go(`studio/${m.id}`); }} /> : view === 'add' ? <Add /> : view === 'subscribe' ? <Subscribe key={a} id={a} />
-    : view === 'usual' ? (group(a) ? <OneSetting key={a} g={group(a)!} /> : <UsualSettings />) : view === 'magazine' && m ? (group(b) ? <OneSetting key={a + b} g={group(b)!} m={m} /> : <OneMagazine key={a} m={m} />) : view === 'claude' ? <Claude />
+    : view === 'new' ? <Editor key={`new${a}`} magazine={m?.id} /> : view === 'coming' && m ? <Plan key={m.id} m={m} /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
+    : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} start={b} /> : view === 'add' ? <Add /> : view === 'subscribe' ? <Subscribe key={a} id={a} />
+    : view === 'usual' ? (group(a) ? <OneSetting key={a} g={group(a)!} /> : <UsualSettings />) : view === 'magazine' && m ? (group(b) ? <OneSetting key={a + b} g={group(b)!} m={m} /> : <OneMagazine key={a} m={m} />) : view === 'writer' || view === 'claude' ? <Writer />
     : view === 'account' ? <Account me={me} onSignOut={onSignOut} /> : view === 'people' && me.owner ? <PeoplePage />
-    : view === 'topics' && m ? <Topics key={m.id} m={m} from={b} /> : view === 'topic' && m && (b === 'new' || m.settings.categories[Number(b)]) ? <TopicEdit key={a + b} m={m} at={b === 'new' ? -1 : Number(b)} name={plain(c)} />
-    : <>{at === 'library' ? <Shelf /> : view === 'plan' ? <Plan /> : view === 'magazines' ? <Magazines /> : at === 'studio' ? <Studio id={a} /> : <Today />}<Nav at={at} /></>;
+    : view === 'topics' && m ? <Topics key={m.id} m={m} /> : view === 'topic' && m && (b === 'new' || m.settings.categories[Number(b)]) ? <TopicEdit key={a + b} m={m} at={b === 'new' ? -1 : Number(b)} name={plain(c)} />
+    : <>{at === 'library' ? <Shelf /> : view === 'plan' ? <Plan /> : at === 'studio' ? <Studio /> : <Today />}<Nav at={at} /></>;
   return <LibCtx value={ctx}>{screen}{toast}</LibCtx>;
 }
 const group = (g: string) => GROUPS.find(([k]) => k === g)?.[0];

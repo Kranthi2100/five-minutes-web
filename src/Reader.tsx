@@ -26,8 +26,8 @@ function End({ x, next, feel, feedback, saved, onSave, onFeedback, onClose }: En
   const [text, setText] = useState(feedback), [note, setNote] = useState(!!feedback);
   return <div className="scr k-end"><Pic name="read" /><h1>{next ? `You finished issue ${x.number}` : 'Done for today'}</h1>
     <Pick label="How was it?" value={feel ?? undefined} options={[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']]} onPick={f => onFeedback(f, text)} />
-    {feel && (note ? <label className="lab">Note for Claude<textarea maxLength={1000} placeholder="What worked or felt off?" value={text} onChange={e => setText(e.target.value)} onBlur={() => { if (text !== feedback) onFeedback(feel, text); }} /></label>
-      : <button className="link mid" onClick={() => setNote(true)}>Add a note for Claude</button>)}
+    {feel && (note ? <label className="lab">Note for your AI<textarea maxLength={1000} placeholder="What worked or felt off?" value={text} onChange={e => setText(e.target.value)} onBlur={() => { if (text !== feedback) onFeedback(feel, text); }} /></label>
+      : <button className="link mid" onClick={() => setNote(true)}>Add a note for your AI</button>)}
     {next ? <button className="upnext" onClick={() => go(readHash(next.x))}><Cover x={next.x} m={next.m} /><span><small>Next: {next.m.name} No. {next.x.number}</small><b>{titleOf(next.x)}</b><i>Read next</i></span></button>
       : <p className="meta">You are all caught up. New issues appear on Today.</p>}
     <div className="pair"><Btn two aria-pressed={saved} onClick={onSave}>{saved ? 'Saved ✓' : 'Save issue'}</Btn><Btn two onClick={onClose}>Close</Btn></div></div>;
@@ -40,7 +40,7 @@ function Sheet({ x, look, name, many, changed, onTry, onDrop, onSave, onAsk, onC
     <div className="bar"><h2>Reading settings</h2><button className="x" aria-label="Close" onClick={() => box.current?.close()}>✕</button></div>
     {many && <Pick label="Use this for" cols={2} value={all ? 1 : 0} options={[[0, `Only ${name}`], [1, 'All my magazines']]} onPick={v => setAll(v === 1)} />}
     <Pick label="Length" value={want} options={LENGTHS} onPick={setWant} />
-    {want !== x.length && <p className="meta">A different length has to be written again. <button className="link in" onClick={() => { onAsk(want); box.current?.close(); }}>Ask Claude for a {want} version</button></p>}
+    {want !== x.length && <p className="meta">A different length has to be written again. <button className="link in" onClick={() => { onAsk(want); box.current?.close(); }}>Ask your AI for a {want} version</button></p>}
     <Pick label="Page turn" value={look.turn} options={TURNS} onPick={turn => onTry({ turn })} />
     <TextSize value={look.textSize} set={textSize => onTry({ textSize })} />
     <Pick label="Style" value={look.template} options={TEMPLATES} onPick={template => onTry({ template })} />
