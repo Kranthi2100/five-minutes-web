@@ -74,7 +74,9 @@ export function Cover({ x, m, look = lookOf(x, m) }: { x: Any; m: Pick<Magazine,
 }
 
 const ICONS = {
+  plus: 'M12 4v16M4 12h16',
   today: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h3', library: 'M4 4h4v16H4zM8 6h4v14H8zM13 6.5l3.8-1L20.5 19l-3.8 1z', studio: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  refresh: 'M20 12a8 8 0 1 1-2.6-5.9M20 3.5V7h-3.5',
   gear: 'M10.2 5.2L10.4 2.1L13.6 2.1L13.8 5.2L15.5 5.9L17.9 3.9L20.1 6.1L18.1 8.5L18.8 10.2L21.9 10.4L21.9 13.6L18.8 13.8L18.1 15.5L20.1 17.9L17.9 20.1L15.5 18.1L13.8 18.8L13.6 21.9L10.4 21.9L10.2 18.8L8.5 18.1L6.1 20.1L3.9 17.9L5.9 15.5L5.2 13.8L2.1 13.6L2.1 10.4L5.2 10.2L5.9 8.5L3.9 6.1L6.1 3.9L8.5 5.9ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
 };
 export const Icon = ({ name }: { name: keyof typeof ICONS }) => <svg className="ico" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} /></svg>;

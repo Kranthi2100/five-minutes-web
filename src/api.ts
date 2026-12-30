@@ -24,12 +24,23 @@ export type Goal = { title: string; start: string; days: number; paused: boolean
 export type Lib = { timezone: string; goal: Goal | null; today: string; backedUp: string | null; usual: Usual; arriving: { id: string; magazine: string; date: string; title: string; arrives: string; covers: string[] }[]; magazines: Magazine[]; issues: Summary[]; plans: Plan[]; requests: { id: string; text: string; reply: string | null; done: boolean }[]; ai: Ai };
 /** The app's own AI. Money is in millionths of a dollar. `due` is what it should write now. */
 export type Ai = { on: boolean; writer: 'app' | 'own'; credit: number; used: number; due: { name: string; topics: string[] }[] };
-export type Said = { id: string; role: 'user' | 'assistant'; text: string; did: { kind: 'issue' | 'plan' | 'magazine'; id: string; label: string }[] };
+export type Ask = { kind: 'ask'; id: string; label: string; options: string[]; free: boolean };
+export type Did = { kind: 'issue' | 'plan' | 'magazine'; id: string; label: string } | Ask;
+export type Said = { id: string; role: 'user' | 'assistant'; text: string; did: Did[] };
 export type Token = { id: string; name: string; hint: string; createdAt: string; expiresAt: string; lastUsedAt: string | null };
 export type NewToken = { id: string; name: string; token: string; expiresAt: string };
 
 export const say = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong';
 export class ApiError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
+
+/** Tells the server about a problem in the browser, so the owner can see it. Quiet, and never more than a few. */
+const told = new Set<string>();
+export function report(at: string, message: string) {
+  const line = String(message).slice(0, 300);
+  if (!line || told.size >= 5 || told.has(line)) return;
+  told.add(line);
+  api('POST', '/errors', { at: at.slice(0, 80) || 'app', message: line, agent: navigator.userAgent.slice(0, 160) }).catch(() => {});
+}
 
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;

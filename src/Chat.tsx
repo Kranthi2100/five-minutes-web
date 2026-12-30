@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, say, type Said } from './api.ts';
+import { api, say, type Ask, type Said } from './api.ts';
 import { Btn, Fab, go, longDay, minutes, plural, useLib } from './parts.tsx';
 import { Glyph } from './glyphs.tsx';
 import { Goal } from './Plan.tsx';
@@ -22,13 +22,18 @@ export function Chat() {
   useEffect(() => { box.current?.scrollTo(0, 1e6); }, [list, wait, err]);
   // iPhones slide the keyboard over the page, so the message box moves up by its height.
   useEffect(() => { const v = visualViewport; if (!v) return; const f = () => { box.current?.style.setProperty('--kb', `${Math.max(0, innerHeight - v.height - v.offsetTop)}px`); box.current?.scrollTo(0, 1e6); }; v.addEventListener('resize', f); return () => v.removeEventListener('resize', f); }, []);
-  const send = async (e?: FormEvent) => {
-    e?.preventDefault(); const t = text.trim(); if (!t || wait) return;
+  const send = async (e?: FormEvent, tapped?: string) => {
+    e?.preventDefault(); const t = (tapped ?? text).trim(); if (!t || wait) return;
     setErr(''); setText(''); setWait(t);
     try { const r = await api<Said>('POST', '/chat', { text: t }); setList(l => [...l ?? [], { id: `me${r.id}`, role: 'user', text: t, did: [] }, r]); reload(); } catch (x) { setErr(say(x)); setText(t); }
     setWait('');
   };
-  const card = (d: Said['did'][number]) => {
+  /** A question from the AI, answered by tapping. Only the newest one can still be answered. */
+  const question = (d: Ask, live: boolean) => <div className="asked" key={d.kind + d.id}>
+    <div className="eg">{d.options.map(o => <button type="button" key={o} disabled={!live || !!wait} onClick={() => send(undefined, o)}>{o}</button>)}</div>
+    {live && d.free && <small>Or type your own answer.</small>}</div>;
+  const card = (d: Said['did'][number], live = false) => {
+    if (d.kind === 'ask') return question(d, live);
     const x = d.kind === 'issue' ? lib.issues.find(i => i.id === d.id) : undefined;
     const [icon, title, about, label, to] = d.kind === 'issue' ? ['issue', d.label, x ? `${plural(x.lessons.length, 'lesson')}, ${minutes(x)} min` : 'New issue', 'Read', x ? `read/${d.id}/0` : 'library'] as const
       : d.kind === 'plan' ? ['plan', d.label.replace(/\d{4}-\d\d-\d\d$/, longDay), 'Planned', 'Open', lib.plans.some(p => p.id === d.id) ? `plan/${d.id}` : 'plan'] as const : ['usual', d.label, 'Settings changed', 'Open', `magazine/${d.id}`] as const;
@@ -36,8 +41,8 @@ export function Chat() {
   };
   return <><div className="view chat titled" ref={box}><h1>Ask your AI</h1><p className="meta">{dollars(left)} of {dollars(lib.ai.credit)} left. <button className="link in" onClick={() => go('goal')}>{lib.goal ? `Goal: ${lib.goal.title}` : 'Set a goal'}</button></p>
     <div className="talk" role="log" aria-live="polite">
-      {list && !list.length && !wait && <div className="ai hello"><Glyph name="ask" /><p>Ask a question about anything you read. I can also write a lesson right now, plan a day, or change how your magazines are written.</p></div>}
-      {list?.map(m => <div key={m.id} className={m.role === 'user' ? 'me' : 'ai'}><p>{m.text}</p>{m.did.map(card)}</div>)}
+      {list && !list.length && !wait && <div className="ai hello"><Glyph name="ask" /><p>Ask a question about anything you read. I can also write a lesson right now, plan a day, or change how your magazines are written. Messages are checked for harmful requests first.</p></div>}
+      {list?.map((m, i) => <div key={m.id} className={m.role === 'user' ? 'me' : 'ai'}><p>{m.text}</p>{m.did.map(d => card(d, i === list.length - 1 && !wait))}</div>)}
       {wait && <><div className="me"><p>{wait}</p></div><div className="ai typing"><i /><i /><i /><span className="sr">Your AI is working</span></div><p className="meta mid">Writing a lesson takes up to a minute.</p></>}
       {err && <p role="alert" className="error">{err}</p>}
       {!!list?.length && !wait && <button className="link mid" onClick={() => setAsking(true)}>Clear this chat</button>}</div></div>

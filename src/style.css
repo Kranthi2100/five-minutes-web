@@ -284,10 +284,32 @@ input:not([type=range],[type=checkbox],[type=file]),textarea,.mini,.pick button,
 
 /* Today: days below each other, issues of a day side by side */
 .feed{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:none;container-type:inline-size;position:relative;padding:env(safe-area-inset-top) 0 calc(96px + var(--low))}
-.feed>.note{margin:10px 16px 0;width:calc(100% - 32px)}.daybar{position:sticky;top:0;z-index:3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 16px;background:#ffffffd9;-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+.feed>.note{margin:10px 16px 0;width:calc(100% - 32px)}.topbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:4px;background:#ffffffd9;-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}.topbar>b{flex:1;padding:21px 16px;font-size:18px;line-height:22px}.daybar{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 16px}
 .daybar button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;font-weight:600;font-size:15px;color:var(--mute)}.daybar [aria-current]{background:var(--ink);color:#fff}
 .dayhead{display:flex;align-items:center;gap:4px;min-height:48px}.dayhead h2{flex:1;font-size:22px;margin:0}.dayhead span{color:var(--mute);font-size:14px;margin-right:6px}.dayhead button:not(.link){width:44px;height:44px;border-radius:50%;text-align:center;font-weight:700;font-size:18px;box-shadow:inset 0 0 0 1px var(--edge);background:var(--glass)}.dayhead button:disabled{opacity:.35}.dayhead .link{white-space:nowrap}
 .feed .dayhead{padding:0 16px}.feed .day+.day{margin-top:14px}.feed .first>.meta{margin:0 16px 10px}.first .covers{height:clamp(360px,calc(100dvh - 262px),620px)}.feed>.note~.first .covers{height:clamp(340px,calc(100dvh - 322px),620px)}.feed>:is(.add,.link.mid){margin:22px 16px 0;width:calc(100% - 32px)}
 .row3{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:16px;padding:2px 16px 6px}.row3 .tile{flex:0 0 138px;scroll-snap-align:start}
 .tile{display:block;min-width:0;text-align:left}.tile small{display:block;margin-top:6px;font-size:14px;color:var(--mute)}.tile.done .cvw{opacity:.62}
 .lib .row3{margin:0 -20px;padding-inline:20px}.lib .day{margin-top:10px}.lib .chips{margin-bottom:6px}.lib .none{padding:40px 10px;text-align:center}.lib .grid{margin-top:8px}
+/* Adding a magazine: large until someone has their own, then small in the corner */
+.ico{flex:none}.plus{flex:none;width:44px;height:44px;margin-right:12px;border-radius:var(--r2);background:var(--act);color:#fff;display:grid;place-items:center}.plus .ico,.bigplus .ico{stroke-width:2.6}.bar .plus{margin:0}
+.bigplus{display:flex;align-items:center;gap:18px;width:calc(100% - 32px);margin:14px 16px 0;padding:14px 18px;min-height:112px;border-radius:var(--r);background:var(--paper);border:1px solid var(--ink);text-align:left}.bigplus .ico{width:76px;height:76px;color:var(--act)}.bigplus b{display:block;font-size:21px;line-height:1.2}.bigplus small{display:block;font-size:15px;margin-top:4px}
+.feed.new .first .covers{height:clamp(320px,calc(100dvh - 302px),560px)}.feed.new>.note~.first .covers{height:clamp(300px,calc(100dvh - 362px),560px)}
+.edit{display:flex;align-items:center;gap:6px;min-height:44px;margin:-8px -8px -8px 4px;padding:0 8px;font-weight:700;font-size:15px;font-family:"Schibsted Grotesk Variable",system-ui,sans-serif;letter-spacing:0;text-transform:none;color:inherit}
+.make .cvw{width:min(150px,38%);margin:4px auto 14px}
+.k-bite>.art{flex:1 1 0;min-height:0;max-height:52%;margin:0 -24px 24px;border-block:1px solid var(--ink)}
+.member .stopped{color:#950707}
+
+/* The AI's tappable answers in the chat. */
+.asked{margin-top:10px}.asked .eg{margin:0}.asked small{display:block;margin-top:6px;color:var(--mute);font-size:14px}
+.asked .eg button:disabled{opacity:.55}
+/* Pull the list down to look for new issues. */
+.pull{display:flex;align-items:flex-end;justify-content:center;overflow:hidden;transition:opacity .2s}
+.pull .ico{width:24px;height:24px;margin-bottom:14px;color:var(--mute)}
+.pull.spin .ico{animation:turn 1s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.pull.spin .ico{animation:none}}
+/* What to read after an issue. */
+.k-end .lab.next{margin:18px 0 2px}.k-end .upnext+.upnext{margin-top:8px}.k-end .upnext>span>i{padding:0;margin-top:4px;background:none;color:var(--mute);font-size:14px;font-weight:600}
+/* Problems the owner can see. */
+.bug{padding:12px 0;border-top:1px solid var(--line)}.bug b{display:block;overflow-wrap:anywhere;font-size:15px}.bug small{display:block;color:var(--mute);font-size:13px;margin-top:2px}

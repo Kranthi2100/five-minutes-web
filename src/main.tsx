@@ -1,8 +1,8 @@
 import '@fontsource-variable/schibsted-grotesk/index.css';
 import './style.css';
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Component, StrictMode, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, ApiError, say, type Issue, type Lib, type Group, type Look, type Me, type Summary } from './api.ts';
+import { api, ApiError, report, say, type Issue, type Lib, type Group, type Look, type Me, type Summary } from './api.ts';
 import { Account, PeoplePage } from './Account.tsx';
 import { Writer } from './Writer.tsx';
 import { Guide } from './Guide.tsx';
@@ -16,7 +16,7 @@ import { Reader } from './Reader.tsx';
 import { HowItWorks, Setup } from './Setup.tsx';
 import { Studio } from './Studio.tsx';
 import { Schedule, TopicEdit, Topics } from './Topics.tsx';
-import { Add, GROUPS, OneMagazine, OneSetting, Starter, Subscribe, UsualSettings } from './Subscribe.tsx';
+import { Add, Make, GROUPS, OneMagazine, OneSetting, Starter, Subscribe, UsualSettings } from './Subscribe.tsx';
 
 function useHash() {
   const [h, set] = useState(location.hash.slice(1));
@@ -26,10 +26,10 @@ function useHash() {
 const NAV = [['today', 'Today'], ['library', 'Library'], ['studio', 'Studio']] as const;
 const Nav = ({ at }: { at: string }) => <nav className="nav">{NAV.map(([v, t]) => <button key={v} aria-current={at === v ? 'page' : undefined} onClick={() => go(v)}><Icon name={v} />{t}</button>)}</nav>;
 
-/** A new library starts with three magazines to read. If this fails, Today offers them again, so signing up still works. */
+/** A new library opens on a tiny magazine, so people see what this is before anything else. If this fails, Today offers it again, so signing up still works. */
 async function welcome() {
   go('today');
-  try { await api('PUT', '/profile', { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', goal: null }); await api('POST', '/starter', {}); } catch { /* Today shows the starter card */ }
+  try { await api('PUT', '/profile', { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', goal: null }); go(`read/${(await api<{ first: string }>('POST', '/starter', {})).first}/0`); } catch { /* Today shows the starter card */ }
 }
 
 function SignIn({ onDone }: { onDone: () => void }) {
@@ -43,15 +43,15 @@ function SignIn({ onDone }: { onDone: () => void }) {
     try { await api('POST', fresh || invite ? '/account' : '/session', { username: f.get('username'), password: f.get('password'), ...(invite ? { code: invite } : fresh && coded && { code: f.get('code') }) }); if (fresh || invite) await welcome(); onDone(); } catch (x) { setErr(say(x)); setBusy(false); }
   };
   if (fresh === undefined) return null;
-  if (invite && !fresh) return <div className="view flush"><Pic name="languages" className="tall" /><form className="pad" onSubmit={submit}><h1 className="t32">You are invited</h1><p>Create your own library. Only you can sign in to it, though the person who runs this server can see what is stored on it.</p>
+  if (invite && !fresh) return <div className="view flush"><Pic name="languages" className="tall" /><form className="pad" onSubmit={submit}><p className="eye">You are invited to Five Minutes</p><h1 className="t32">Little magazines about anything you like</h1><p>Name a topic. AI writes you a small magazine about it, and you read it in about five minutes. Two are waiting inside.</p>
     <label className="lab" htmlFor="u">Username</label><input id="u" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={40} />
     <label className="lab" htmlFor="p">Password</label><input id="p" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={200} />
-    <p className="meta">At least 12 characters. There is no reset by email, so keep it in a password manager.</p>
-    {err && <p role="alert" className="error">{err}</p>}<Btn type="submit" disabled={busy}>Create library<span aria-hidden="true">→</span></Btn><button type="button" className="link mid" onClick={() => { setErr(''); setInvite(''); setPage('form'); go('today'); }}>I already have an account</button></form></div>;
+    <p className="meta">At least 12 characters. There is no reset by email, so keep it in a password manager. Only you can sign in, though the person who runs this server can see what is stored on it.</p>
+    {err && <p role="alert" className="error">{err}</p>}<Btn type="submit" disabled={busy}>Create and start reading<span aria-hidden="true">→</span></Btn><button type="button" className="link mid" onClick={() => { setErr(''); setInvite(''); setPage('form'); go('today'); }}>I already have an account</button></form></div>;
   if (page === 'how') return <HowItWorks onBack={() => setPage(open ? '' : 'form')} onNext={() => setPage('form')} next={open ? 'Set up my magazine' : 'Sign in'} />;
   if (open && !page) return <div className="view flush welcome"><Pic name="welcome" className="tall" /><div className="pad"><p className="eye">Five Minutes</p><h1>A magazine about what you want to learn</h1><p>You choose the topics. Your AI writes each issue. You read it in about five minutes.</p>
     <Btn className="pill wide" onClick={() => setPage('how')}>See how it works</Btn>{!coded && <button className="link mid" onClick={() => { setFresh(false); setPage('form'); }}>Sign in</button>}</div></div>;
-  return <div className="view flush"><Pic name="welcome" className="wide" /><form className="pad" onSubmit={submit}><h1 className="t32">{fresh ? 'Create your library' : 'Five Minutes'}</h1><p>{fresh ? 'Only you can open it. Three magazines are waiting inside.' : 'Sign in to your library.'}</p>
+  return <div className="view flush"><Pic name="welcome" className="wide" /><form className="pad" onSubmit={submit}><h1 className="t32">{fresh ? 'Create your library' : 'Five Minutes'}</h1><p>{fresh ? 'Only you can open it. Two tiny magazines are waiting inside.' : 'Sign in to your library.'}</p>
     <label className="lab" htmlFor="u">Username</label><input id="u" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={40} />
     <label className="lab" htmlFor="p">Password</label><input id="p" name="password" type="password" autoComplete={fresh ? 'new-password' : 'current-password'} required minLength={fresh ? 12 : 1} maxLength={200} />
     {fresh && <p className="meta">At least 12 characters. There is no reset by email, so keep it in a password manager.</p>}
@@ -63,7 +63,7 @@ function Reading({ x, lesson, onRead }: { x: Summary; lesson: number; onRead: (i
   const { lib, mag, act } = useLib(), [open, setOpen] = useState<Issue>(), [err, setErr] = useState(''), m = mag(x.magazine);
   useEffect(() => { let on = true; api<Issue>('GET', `/issues/${x.id}`).then(d => { if (on) setOpen(d); }, e => { if (on) setErr(say(e)); }); return () => { on = false; }; }, [x.id]);
   const close = useCallback(() => go(home.list), []), read = useCallback((l: number[]) => onRead(x.id, l), [x.id, onRead]);
-  const next = lib.issues.find(i => i.id !== x.id && !i.draft && !isRead(i)), [trial, setTrial] = useState<Look>({}), look = { ...lookOf(x, m), ...trial, ...(trial.template && { font: fontFor(trial.template) }) };
+  const nexts = lib.issues.filter(i => i.id !== x.id && !i.draft && !isRead(i)).slice(0, 3).map(i => ({ x: i, m: mag(i.magazine) })), [trial, setTrial] = useState<Look>({}), look = { ...lookOf(x, m), ...trial, ...(trial.template && { font: fontFor(trial.template) }) };
   // Reading settings belong to a magazine or to all of them, so a choice made earlier for this issue alone gives way.
   const saveLook = async (all: boolean) => {
     const { template, ...rest } = trial, set = { ...rest, ...(template && { template, font: fontFor(template), cover: sampleLook(template).cover }) };
@@ -75,7 +75,7 @@ function Reading({ x, lesson, onRead }: { x: Summary; lesson: number; onRead: (i
   };
   if (!open) return <div className="reader">{err && <div className="view"><p role="alert">{err}</p><Btn onClick={close}>Back</Btn></div>}</div>;
   return <Reader x={open} look={look} name={m.name} start={lesson} onRead={read} onClose={close}
-    end={{ next: next && { x: next, m: mag(next.magazine) }, feel: x.feel, feedback: x.feedback, saved: x.saved, onSave: () => act('PUT', `/issues/${x.id}/saved`, { saved: !x.saved }), onFeedback: (feel, text) => act('PUT', `/issues/${x.id}/feedback`, { feel, text }) }}
+    end={{ nexts, feel: x.feel, feedback: x.feedback, onFeedback: (feel, text) => act('PUT', `/issues/${x.id}/feedback`, { feel, text }) }}
     settings={{
       name: m.name, many: lib.magazines.length > 1, changed: Object.keys(trial).length > 0, onTry: l => setTrial({ ...trial, ...l }), onDrop: () => setTrial({}), onSave: saveLook,
     }} />;
@@ -117,7 +117,7 @@ function Library({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     : view === 'issue' && issue ? <Detail key={a} x={issue} />
     : view === 'setup' ? <Setup step={Math.min(5, Math.max(1, parseInt(a) || 1))} /> : view === 'guide' ? <Guide />
     : view === 'new' ? <Editor key={`new${a}`} magazine={m?.id} /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
-    : view === 'starter' ? <Starter /> : view === 'customise' && m ? <OtherPage key={m.id} m={m} /> : view === 'add' || view === 'templates' ? <Add /> : view === 'subscribe' ? <Subscribe key={a} id={a} />
+    : view === 'starter' ? <Starter /> : view === 'customise' && m ? <OtherPage key={m.id} m={m} /> : view === 'make' ? <Make /> : view === 'add' || view === 'templates' ? <Add /> : view === 'subscribe' ? <Subscribe key={a} id={a} />
     : view === 'usual' ? (group(a) ? <OneSetting key={a} g={group(a)!} /> : <UsualSettings />) : (view === 'magazine' || view === 'coming') && m ? (b === 'schedule' ? <Schedule key={a + b} m={m} /> : b === 'writing' ? <WritingPage key={a + b} m={m} /> : b === 'look' ? <LookPage key={a + b} m={m} /> : b === 'other' ? <OtherPage key={a + b} m={m} /> : b === 'layout' ? <OneSetting key={a + b} g="layout" m={m} /> : group(b) ? <OneSetting key={a + b} g={group(b)!} m={m} /> : <OneMagazine key={a} m={m} />) : view === 'writer' || view === 'claude' ? <Writer />
     : view === 'goal' ? <GoalPage /> : view === 'ask' && lib.ai.on && (lib.ai.writer === 'app' || creditLeft(lib.ai) >= LOW) ? <Chat />
     : view === 'account' ? <Account me={me} onSignOut={onSignOut} /> : view === 'people' && me.owner ? <PeoplePage />
@@ -140,4 +140,18 @@ function App() {
   return <main className="app">{err ? <div className="view"><p role="alert">{err}</p><Btn onClick={() => location.reload()}>Try again</Btn></div> : me === undefined ? null : me === null ? <SignIn onDone={who} /> : <Library key={me.username} me={me} onSignOut={signOut} />}</main>;
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+/** One broken screen should not take the whole app down. */
+class Guard extends Component<{ children: ReactNode }, { broke: boolean }> {
+  state = { broke: false };
+  static getDerivedStateFromError() { return { broke: true }; }
+  componentDidCatch(e: Error, info: ErrorInfo) { report(location.hash.slice(1) || 'app', `${e.message} ${(info.componentStack ?? '').trim().split('\n')[0] ?? ''}`); }
+  render() {
+    if (!this.state.broke) return this.props.children;
+    return <div className="view titled"><h1>This screen stopped working</h1><p>Sorry about that. The problem was sent to whoever runs this app. Your reading is safe.</p>
+      <Btn className="pill wide" onClick={() => { location.hash = 'today'; location.reload(); }}>Back to Today</Btn></div>;
+  }
+}
+addEventListener('error', e => report(location.hash.slice(1) || 'app', e.message || 'Script error'));
+addEventListener('unhandledrejection', e => report(location.hash.slice(1) || 'app', say(e.reason)));
+
+createRoot(document.getElementById('root')!).render(<StrictMode><Guard><App /></Guard></StrictMode>);

@@ -11,13 +11,14 @@ import { FourQuestions } from './Magazines.tsx';
 import { taste, TurnDemo } from './samples.tsx';
 import { useTokens } from './Writer.tsx';
 import { Style } from './Studio.tsx';
+import { startToday } from './Issues.tsx';
 import { schedule } from './Topics.tsx';
 
 /** Ready-made magazines. `must` is what makes the magazine what it is, so it stays even with the usual settings. */
 type Ready = { id: string; name: string; line: string; pic: string; days: number[]; inks: number; topics: [string, string, number][]; must?: Partial<Usual>; own: Partial<Usual>; starter?: boolean };
 export const READY: Ready[] = [
-  // The two starter magazines are set up differently on purpose, to show what can be changed. The server adds them, so their settings here match its own.
-  { id: 'science-shorts', name: 'Science Shorts', line: 'How everyday things work', pic: 'science', days: [1, 3, 5], inks: 3, topics: [['Science', 'Explain something people see or use every day', 2]], own: { template: 'journal', voice: 'eli5', turn: 'curl' }, starter: true },
+  // The server adds the starter magazine to a new library, so its settings here match the server's.
+  { id: 'science-shorts', name: 'Science Shorts', line: 'How everyday things work', pic: 'science', days: [1, 3, 5], inks: 3, topics: [['Science', 'Explain something people see or use every day', 2]], own: { template: 'journal', voice: 'eli5', turn: 'curl' } },
   { id: 'history-bites', name: 'History Bites', line: 'True stories from the past', pic: 'history', days: [2, 6], inks: 5, topics: [['History', 'A true story about one person, place or event', 1]], own: { template: 'broadsheet', voice: 'storyteller', turn: 'hinge' } },
   { id: 'good-habits', name: 'Good Habits', line: 'Tiny ideas for focus, money and rest', pic: 'street', days: [0, 1, 2, 3, 4, 5, 6], inks: 1, topics: [['Habits', 'One small, practical habit for daily life', 1], ['Focus', 'One simple way to concentrate better', 1], ['Money', 'One plain idea about everyday money', 1]], must: { length: 'bites' }, own: { template: 'cards', voice: 'mentor', turn: 'flipboard' }, starter: true },
   { id: 'deep-end', name: 'Deep End', line: 'One computing idea, explained in depth', pic: 'read', days: [0], inks: 1, topics: [['Computer science', 'Take one idea and explain it fully, from the problem it solves to how it works', 1]], must: { length: 'long' }, own: { template: 'night', voice: 'mentor' } },
@@ -43,24 +44,43 @@ const build = (r: Ready, usual: Usual, first: Magazine, mine: boolean, days = r.
   categories: r.topics.map(([name, goal, count]) => ({ name, goal, count })),
 });
 
+const IDEAS = ['Space', 'Cooking', 'Music', 'Money', 'Animals', 'Art', 'AI', 'Football'];
+/** The + on Today. One question is enough to make a magazine; everything else can be changed later. */
+export function Make() {
+  const { lib, act } = useLib(), [topic, setTopic] = useState(''), [busy, setBusy] = useState(false), name = topic.trim(), app = lib.ai.on && lib.ai.writer === 'app';
+  const inks = lib.magazines.length % 6, look = { ...defaults, ...lib.usual, inks };
+  const make = async (e: FormEvent) => {
+    e.preventDefault(); if (!name || busy) return; setBusy(true);
+    const ok = await act('POST', '/magazines', { name, settings: { ...look, categories: [{ name, goal: '', count: 2 }] } });
+    setBusy(false); if (ok) { startToday(); go('today'); }
+  };
+  return <><form className="view editor titled make" id="make" onSubmit={make}><h1>New magazine</h1>
+    <Cover x={{ ...sampleIssue('short'), number: 1, inks, art: inks, title: name || 'Your topic', lessons: [] }} m={{ name: name || 'Your magazine', settings: look }} look={look} />
+    <label className="lab" htmlFor="topic">What do you want to read about?</label><input id="topic" type="text" maxLength={40} autoComplete="off" placeholder="Type anything" value={topic} onChange={e => setTopic(e.target.value)} />
+    <div className="chips">{IDEAS.map(t => <button type="button" key={t} aria-pressed={t === name} onClick={() => setTopic(t)}>{t}</button>)}</div>
+    <p className="meta">{app ? 'AI writes the first issue in about a minute.' : 'Your AI writes the first issue the next time it runs.'} You can change everything later.</p>
+    <button type="button" className="link mid" onClick={() => go('add')}>Or pick a ready-made one</button></form>
+    <Fab at="l" label="Back" onClick={() => go(home.at)}>←</Fab><div className="dock mid"><Btn type="submit" form="make" disabled={!name || busy}>{busy ? 'Making it' : 'Make it'}</Btn></div></>;
+}
+/** True once someone has a magazine they chose or made, beyond the two that came with the app. */
+export const hasMade = (lib: Lib) => lib.magazines.some(m => m.catalog ? !KIT.some(r => r.id === m.catalog) : m.settings.categories.some(c => c.count));
+
 export function Add() {
-  const { lib, act } = useLib(), [busy, setBusy] = useState(''), [naming, setNaming] = useState(false);
-  const make = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const name = String(new FormData(e.currentTarget).get('name')).trim(); if (name && await act('POST', '/magazines', { name, settings: { ...defaults, ...lib.usual } })) go('topic/newest/new'); else setNaming(false); };
+  const { lib, act } = useLib(), [busy, setBusy] = useState('');
   const quick = async (r: Ready) => { setBusy(r.id); await act('POST', '/magazines', { name: r.name, catalog: r.id, settings: build(r, lib.usual, lib.magazines[0]!, true) }); setBusy(''); };
   return <><div className="view editor titled"><h1>Add a magazine</h1><p className="meta">Your AI writes each one for you, on its own days.</p>
     {kitLeft(lib) && <StarterCard />}
     <div className="shop">{READY.map(r => { const m = lib.magazines.find(x => x.catalog === r.id && x.active); return <section key={r.id}><button className="see" onClick={() => go(m ? `magazine/${m.id}` : `subscribe/${r.id}`)}><Pic name={r.pic} /><b>{r.name}</b><small>{r.line}</small></button>
       {m ? <button className="sub on" onClick={() => go(`magazine/${m.id}`)}>✓ Subscribed<span className="sr"> to {r.name}</span></button> : <button className="sub" disabled={!!busy} onClick={() => quick(r)}>{busy === r.id ? 'Adding' : 'Subscribe'}<span className="sr"> to {r.name}</span></button>}</section>; })}</div>
-    <button className="line1" onClick={() => setNaming(true)}><span><b>Make your own</b><small>Pick any topics you like</small></span><span aria-hidden="true">+</span></button></div>
-    <Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab>
-    {naming && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setNaming(false)}><form onSubmit={make}><h2>Name your magazine</h2><p>Next, you add its first topic. It starts with your usual style.</p><label className="lab">Name<input type="text" name="name" required maxLength={40} autoComplete="off" placeholder="Kitchen Notes" /></label><Btn type="submit">Create</Btn><Btn two onClick={() => setNaming(false)}>Cancel</Btn></form></dialog>}</>;
+    <button className="line1" onClick={() => go('make')}><span><b>Make your own</b><small>Pick any topics you like</small></span><span aria-hidden="true">+</span></button></div>
+    <Fab at="l" label="Back" onClick={() => go(home.at)}>←</Fab></>;
 }
 
-/** Missing from this library: any of the three magazines a new one starts with. */
+/** Missing from this library: either of the two magazines a new one starts with. */
 const GUIDE = 'How Five Minutes works', KIT = READY.filter(r => r.starter);
 export const guideOf = (lib: Lib) => lib.issues.find(i => i.title === GUIDE);
-export const kitLeft = (lib: Lib) => !guideOf(lib) || KIT.some(r => !lib.magazines.some(m => m.catalog === r.id && m.active && lib.issues.filter(i => i.magazine === m.id).length >= 3));
-export const StarterCard = () => <button className="starter" onClick={() => go('starter')}><span className="fan" aria-hidden="true">{[0, ...KIT.map(r => r.inks)].map(n => <Art key={n} x={{ art: n }} look={{ inks: n, artStyle: 'risograph' }} />)}</span><span><b>Get the 3 starter magazines</b><small>How the app works, science and good habits. Ready to read</small></span><span aria-hidden="true">→</span></button>;
+export const kitLeft = (lib: Lib) => !guideOf(lib) || KIT.some(r => !lib.magazines.some(m => m.catalog === r.id && m.active));
+export const StarterCard = () => <button className="starter" onClick={() => go('starter')}><span className="fan" aria-hidden="true">{[0, ...KIT.map(r => r.inks)].map(n => <Art key={n} x={{ art: n }} look={{ inks: n, artStyle: 'risograph' }} />)}</span><span><b>Get the 2 starter magazines</b><small>Tiny habits, and how the app works. Ready to read</small></span><span aria-hidden="true">→</span></button>;
 const lookFor = (r: Ready): Settings => ({ ...defaults, ...r.own, ...styled(r.own.template!), ...r.must, inks: r.inks });
 
 export function Starter() {

@@ -14,10 +14,10 @@ import { schedule } from './Topics.tsx';
 /** Your magazines, and what they share. Each magazine's own settings are on its own screen. */
 export function Studio() {
   const { lib } = useLib(), { list, seen } = useTokens(), app = lib.ai.on && lib.ai.writer === 'app', on = lib.magazines.filter(x => x.active), off = lib.magazines.filter(x => !x.active && (x.settings.categories.length || lib.issues.some(i => i.magazine === x.id))), next = upcoming(lib).find(x => x.status !== 'skipped'), waiting = lib.requests.filter(r => !r.done).length;
-  const row = (m: Magazine) => <button key={m.id} className="set pic1" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Face m={m} /><span><b>{m.name}</b><small>{m.active ? schedule(m) : 'Subscribe again at any time'}</small></span><span aria-hidden="true">→</span></button>;
+  const row = (m: Magazine) => <button key={m.id} className="set pic1" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Face m={m} /><span><b>{m.name}</b><small>{m.active ? m.settings.categories.some(c => c.count) ? schedule(m) : 'No topics yet, so nothing new arrives' : 'Subscribe again at any time'}</small></span><span aria-hidden="true">→</span></button>;
   return <div className="view studio"><div className="bar"><h1>Studio</h1><button className="link" onClick={() => go('guide')}>Guide</button></div>
     <div className="head"><h2>My magazines</h2></div>{on.length ? <div className="rows">{on.map(row)}</div> : <p>You have no magazines right now.</p>}
-    <Btn two className="pill wide" onClick={() => go('add')}>+ Add a magazine</Btn>
+    <Btn two className="pill wide" onClick={() => go('make')}>+ Add a magazine</Btn>
     <div className="head"><h2>For all magazines</h2></div>
     <button className="line1" onClick={() => go('ask')}><Glyph name="ask" /><span><b>Ask your AI</b><small>{lib.ai.on ? 'Get a lesson now, or change something' : waiting ? `${plural(waiting, 'request')} waiting` : lib.goal ? `Goal: ${lib.goal.title}` : 'One lesson, a change, or a goal'}</small></span><span aria-hidden="true">→</span></button>
     <button className="line1" onClick={() => go('plan')}><Glyph name="plan" /><span><b>All upcoming issues</b><small>{next ? `${longDay(next.date)}, ${plural(next.data.lessons.length, 'lesson')}` : 'Nothing planned yet'}</small></span><span aria-hidden="true">→</span></button>

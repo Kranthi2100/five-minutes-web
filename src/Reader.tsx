@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from 'react-dom';
 import type { Issue, Lesson, Look, Magazine, Settings, Summary } from './api.ts';
 import { blockClass, blockTag, find, paginate, type Block, type Size } from './fit.ts';
-import { Answer, Art, Btn, Cover, go, Pick, readHash, TEMPLATES, TextSize, titleOf, TURNS, vars } from './parts.tsx';
+import { Answer, Art, Btn, Cover, go, minutes, Pick, readHash, TEMPLATES, TextSize, titleOf, TURNS, vars } from './parts.tsx';
 import { Pic } from './pics.tsx';
 
 const Paras = ({ text }: { text: string }) => <>{text.split(/\n{2,}/).map((t, i) => <p key={i}>{t}</p>)}</>;
@@ -21,16 +21,17 @@ function Bite({ l }: { l: Lesson }) {
     : <><h1>{l.title}</h1>{l.body && <Paras text={l.body} />}{l.code && <pre className="code">{l.code}</pre>}</>}</>;
 }
 
-export type EndProps = { next?: { x: Summary; m: Magazine }; feel: string | null; feedback: string; saved: boolean; onSave: () => void; onFeedback: (feel: string, text: string) => void };
-function End({ x, next, feel, feedback, saved, onSave, onFeedback, onClose }: EndProps & { x: Issue; onClose: () => void }) {
+export type EndProps = { nexts: { x: Summary; m: Magazine }[]; feel: string | null; feedback: string; onFeedback: (feel: string, text: string) => void };
+function End({ x, nexts, feel, feedback, onFeedback, onClose }: EndProps & { x: Issue; onClose: () => void }) {
   const [text, setText] = useState(feedback), [note, setNote] = useState(!!feedback);
-  return <div className="scr k-end"><Pic name="read" /><h1>{next ? `You finished issue ${x.number}` : 'Done for today'}</h1>
+  return <div className="scr k-end"><Pic name="read" /><h1>{nexts.length ? `You finished issue ${x.number}` : 'Done for today'}</h1>
     <Pick label="How was it?" value={feel ?? undefined} options={[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']]} onPick={f => onFeedback(f, text)} />
     {feel && (note ? <label className="lab">Note for your AI<textarea maxLength={1000} placeholder="What worked or felt off?" value={text} onChange={e => setText(e.target.value)} onBlur={() => { if (text !== feedback) onFeedback(feel, text); }} /></label>
       : <button className="link mid" onClick={() => setNote(true)}>Add a note for your AI</button>)}
-    {next ? <button className="upnext" onClick={() => go(readHash(next.x))}><Cover x={next.x} m={next.m} /><span><small>Tap or swipe on: {next.m.name} No. {next.x.number}</small><b>{titleOf(next.x)}</b><i>Read next</i></span></button>
+    {nexts.length ? <><p className="lab next">Read next</p>
+      {nexts.map(({ x: n, m }, i) => <button key={n.id} className="upnext" onClick={() => go(readHash(n))}><Cover x={n} m={m} /><span><small>{m.name} No. {n.number}{i === 0 ? ' · swipe on' : ''}</small><b>{titleOf(n)}</b><i>{minutes(n)} min</i></span></button>)}</>
       : <p className="meta">You are all caught up. New issues appear on Today.</p>}
-    <div className="pair"><Btn two aria-pressed={saved} onClick={onSave}>{saved ? 'Saved ✓' : 'Save issue'}</Btn><Btn two onClick={onClose}>Close</Btn></div></div>;
+    <Btn className="pill wide" onClick={onClose}>Go to Today</Btn></div>;
 }
 
 function Sheet({ look, name, many, changed, onTry, onDrop, onSave, onClose }: { look: Settings; name: string; many: boolean; changed: boolean; onTry: (l: Look) => void; onDrop: () => void; onSave: (all: boolean) => Promise<boolean>; onClose: () => void }) {
@@ -137,7 +138,7 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
   }, [onRead, pages]);
 
   /** Past the last page is the next issue. */
-  const after = end?.next && (() => go(readHash(end.next!.x))), beyond = useRef(after); beyond.current = after;
+  const after = end?.nexts[0] && (() => go(readHash(end.nexts[0]!.x))), beyond = useRef(after); beyond.current = after;
   const turn = useCallback((dir: 1 | -1) => { if (dir > 0 && live.p === last && !live.busy && beyond.current) beyond.current(); else if (!live.turn && !live.busy && begin(dir)) { setHint(false); settle(true); } }, [begin, settle, last]);
 
   useEffect(() => () => cancelAnimationFrame(live.frame), []);
@@ -194,7 +195,7 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
     if (g.k === 'story') return <div className="scr k-story"><Art x={x} look={look} lesson={g.l} /><div><p className="eye">{l.topic} · {l.minutes} min</p><h1>{l.title}</h1>{g.t && <p className="lede">{g.t}</p>}</div></div>;
     if (g.k === 'quote') return <div className={`scr k-quote ${g.t!.length > 150 ? 'q3' : g.t!.length > 80 ? 'q2' : ''}`}><p className="big">“{g.t}”</p><p className="from">{l.title}</p></div>;
     if (g.k === 'check') return <div className="scr k-check"><p className="eye">Quick check</p><h1 className={l.question.length > 110 ? 'small' : ''}>{l.question}</h1><Card l={l} /></div>;
-    if (g.k === 'bite') return <div className={`scr k-bite b-${l.kind} n${g.l % 3}`}><Bite l={l} /></div>;
+    if (g.k === 'bite') return <div className={`scr k-bite b-${l.kind} n${g.l % 3}`}>{!l.quote && !l.code && <Art x={x} look={look} lesson={g.l} />}<Bite l={l} /></div>;
     return <div className={`scr k-${g.k}`}><div className="flow"><p className="eye dim">{g.k === 'keys' ? 'Remember' : l.title}</p><Flow blocks={g.blocks!} /></div></div>;
   };
 
