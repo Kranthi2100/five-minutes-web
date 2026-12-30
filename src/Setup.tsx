@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Magazine, Settings } from './api.ts';
 import { Connect } from './Writer.tsx';
-import { Art, Btn, Cover, Fab, fontFor, go, inks, Pick, plural, sampleLook, TEMPLATES, useLib } from './parts.tsx';
+import { Btn, Cover, Fab, fontFor, go, inks, Pick, plural, sampleLook, TEMPLATES, useLib } from './parts.tsx';
+import { Glyph } from './glyphs.tsx';
 import { Pic } from './pics.tsx';
 import { sampleIssue } from './Reader.tsx';
 
@@ -12,12 +13,12 @@ export const DayPick = ({ days, set }: { days: number[]; set: (d: number[]) => v
 export const Info = ({ children }: { children: ReactNode }) => <p className="info"><span aria-hidden="true">i</span><span>{children}</span></p>;
 
 /** The three-step loop, shown before an account exists. */
-export const HowItWorks = ({ onBack, onNext, next }: { onBack: () => void; onNext: () => void; next: string }) => <><div className="view editor"><h1>How it works</h1>
+export const HowItWorks = ({ onBack, onNext, next }: { onBack: () => void; onNext: () => void; next: string }) => <><div className="view editor titled"><h1>How it works</h1>
   <ol className="loop">{([['choose', 'You choose', 'Pick topics, a look and publishing days.'], ['write', 'Your AI writes', 'Your AI reads your choices and sends a new issue.'], ['read', 'You read', 'Say what was too easy or too hard. The next issue uses it.']] as const).map(([p, t, about], i) => <li key={p}><Pic name={p} /><div><h2>{i + 1} {t}</h2><p>{about}</p></div></li>)}</ol>
   <p className="again"><span aria-hidden="true">↻</span> Then it starts again with your next issue.</p></div>
   <Fab at="l" label="Back" onClick={onBack}>←</Fab><div className="dock mid"><Btn onClick={onNext}>{next}</Btn></div></>;
 
-const TOPICS = [['AI Agents', 'agents'], ['Web Security', 'security'], ['Science', 'science'], ['History', 'history'], ['Languages', 'languages']] as const;
+const TOPICS = [['AI Agents', 'writer'], ['Web Security', 'security'], ['Science', 'science'], ['History', 'history'], ['Languages', 'language']] as const;
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Shares the lessons out between topics as evenly as possible. */
@@ -43,8 +44,8 @@ function Topics({ s, save, busy }: { s: Settings; save: (x: Partial<Settings>) =
     save({ categories: [...picked.map((name, i) => ({ goal: '', ...old(name), name, count: counts[i]! })), ...s.categories.filter(c => !c.count && !has(c.name))].slice(0, 12) });
   };
   return <><h1>What do you want to learn?</h1><p>Each topic becomes a section of your magazine.</p>
-    <div className="tiles">{TOPICS.map(([t, p]) => <button key={t} aria-pressed={has(t)} onClick={() => flip(t)}><Pic name={p} /><b>{t}</b></button>)}
-      {own.map((t, i) => <button key={t} aria-pressed={has(t)} onClick={() => flip(t)}><Art x={{ art: i + 1 }} look={{ inks: 1, artStyle: 'risograph' }} /><b>{t}</b></button>)}
+    <div className="tiles gl">{TOPICS.map(([t, p]) => <button key={t} aria-pressed={has(t)} onClick={() => flip(t)}><Glyph name={p} /><b>{t}</b></button>)}
+      {own.map(t => <button key={t} aria-pressed={has(t)} onClick={() => flip(t)}><Glyph name="lesson" /><b>{t}</b></button>)}
       {!adding && !full && <button className="own" onClick={() => setAdding(true)}><span aria-hidden="true">+</span><b>Your own</b></button>}</div>
     {adding && <form onSubmit={add}><label className="lab" htmlFor="own">Your topic</label><div className="ask"><input id="own" name="topic" type="text" maxLength={60} autoFocus placeholder="Cooking, SQL, architecture…" /><button>Add</button></div></form>}
     <div className="step"><div><b>Lessons in each issue</b><span><button aria-label="Fewer lessons" disabled={total <= Math.max(1, picked.length)} onClick={() => { setWant(total - 1); setTouched(true); }}>−</button><output>{total}</output><button aria-label="More lessons" disabled={total >= most} onClick={() => { setWant(total + 1); setTouched(true); }}>+</button></span></div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, say, type NewToken, type Token } from './api.ts';
 import { Btn, Fab, go, longDay, Pick, useLib } from './parts.tsx';
 import { Pic } from './pics.tsx';
+import { Glyph } from './glyphs.tsx';
 import { upcoming } from './Plan.tsx';
 import { firstTime, timeOf } from './Topics.tsx';
 
@@ -46,18 +47,18 @@ export function Connect({ onSeen, onMade }: { onSeen?: () => void; onMade?: () =
     setBusy(false);
   };
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  return <><h1>Connect your writer</h1><p>Your AI needs a key, called a token, to read your choices and send issues.</p>
-    <ol className="hows"><li className="big"><Pic name="step-key" /><b>1 Create your key</b>
+  return <><h1>Connect your AI</h1><p>It needs a key to read your choices and send issues.</p>
+    <ol className="hows"><li className="big"><Glyph name="key" /><b>1 Create your key</b>
       {made ? <div className="full"><Btn className="pill wide" onClick={() => copy(message(made.token, `${time} ${lib.timezone} time`), 'Message')}>Copy message</Btn><p role="status">{note}</p>
         <details><summary>Show the key</summary><code>{made.token}</code><button className="link" onClick={() => copy(made.token, 'Key')}>Copy key only</button></details><p className="meta">Copy it before you leave this screen. For your safety it is not shown again.</p></div>
         : <form className="full" onSubmit={create}><Btn type="submit" className="pill wide" disabled={busy}>Create and copy message</Btn>
           <details><summary>Name and expiry</summary><label className="lab" htmlFor="tn">Name</label><input id="tn" type="text" maxLength={60} value={name} onChange={e => setName(e.target.value)} /><Pick label="Stops working after" value={days} options={[[30, '30 days'], [90, '90 days'], [365, '1 year']]} onPick={setDays} /></details></form>}</li>
-      <li><Pic name="step-paste" /><span><b>2 Paste the message into your AI</b><span className="meta">Use any AI assistant that can open web addresses and run on a schedule. The message holds your key and the steps to follow.</span></span></li>
-      <li><Pic name="step-clock" /><span><b>3 Ask your AI to run it every day before {time}</b><span className="meta">No run, no new issue.</span></span></li></ol>
+      <li><Glyph name="paste" /><span><b>2 Paste the message into your AI</b><span className="meta">Use any AI assistant that can open web addresses and run on a schedule. The message holds your key and the steps to follow.</span></span></li>
+      <li><Glyph name="clock" /><span><b>3 Ask your AI to run it every day before {time}</b><span className="meta">No run, no new issue.</span></span></li></ol>
     {(err || failed) && <p role="alert" className="error">{err || failed}</p>}
     {local && <p className="meta">This app is running on your computer, so only an AI on this computer can reach it for now.</p>}
-    {!local && <details><summary>Does your AI say the address is blocked?</summary><p>Some AI apps only open websites you allow. In its settings, add <b>{location.hostname}</b> to the allowed websites, then start a new chat and paste the message again.</p></details>}
-    <div className="cans"><div><h3>Your AI can</h3><ul><li>Read your topics, plan, requests, feedback and lesson titles</li><li>Add issues, answer requests and suggest lessons</li></ul></div><div><h3>Your AI cannot</h3><ul><li>Change or delete your issues</li><li>Open your account</li></ul></div></div>
+    {!local && <details className="more"><summary>Does your AI say the address is blocked?</summary><p>Some AI apps only open websites you allow. In its settings, add <b>{location.hostname}</b> to the allowed websites, then start a new chat and paste the message again.</p></details>}
+    <details className="more"><summary>What can my AI see and do?</summary><div className="cans"><div><h3>Your AI can</h3><ul><li>Read your topics, plan, requests, feedback and lesson titles</li><li>Add issues, answer requests and suggest lessons</li></ul></div><div><h3>Your AI cannot</h3><ul><li>Change or delete your issues</li><li>Open your account</li></ul></div></div></details>
     <p className="wait" role="status"><i className={made && !used ? 'live' : ''} />{used ? 'Your AI is connected' : made ? 'Waiting for your AI to connect' : 'Create your key to begin'}</p></>;
 }
 
@@ -73,11 +74,11 @@ export function Writer() {
   const next = upcoming(lib).find(s => s.status !== 'skipped' && s.date >= lib.today && mag(s.magazine).active);
   return <><div className="view flush"><Pic name={seen ? 'connected' : 'key'} className="wide" /><div className="pad">
     {seen ? <><h1>Your AI is connected</h1><p>{lib.goal?.paused ? 'Your goal is paused, so your AI writes nothing for now.' : next ? `Your next issue is planned for ${next.date === lib.today ? 'today' : longDay(next.date)} at ${next.data.lessons.map(l => timeOf(mag(next.magazine), mag(next.magazine).settings.categories.find(c => c.name === l.category))).sort()[0]}.` : 'Nothing is planned yet. Choose topics and publishing days for a magazine.'}</p>
-      <dl><div><dt>Last run</dt><dd>{clock(seen.lastUsedAt!)}</dd></div><div><dt>Key expires</dt><dd>{when(seen.expiresAt)}</dd></div></dl>
+      <dl className="rows"><div><dt>Last run</dt><dd>{clock(seen.lastUsedAt!)}</dd></div><div><dt>Key expires</dt><dd>{when(seen.expiresAt)}</dd></div></dl>
       <p className="info"><span aria-hidden="true">i</span><span>No issue when you expected one? Check that your AI is still set to run every day.</span></p><Btn className="pill wide" onClick={() => go('today')}>Go to Today</Btn></>
       : list && <Connect onSeen={load} onMade={load} />}
     {err && <p role="alert" className="error">{err}</p>}
-    {!!list?.length && <><div className="head"><h2>Keys</h2></div><Keys list={list} load={load} /></>}
+    {!!list?.length && <><div className="head"><h2>Keys</h2></div><div className="rows"><Keys list={list} load={load} /></div></>}
     {seen && (more ? <div className="another"><Connect onSeen={load} onMade={load} /></div> : <button className="link" onClick={() => setMore(true)}>Create another key</button>)}
     </div></div><Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab></>;
 }

@@ -209,3 +209,32 @@ label.lab small{display:block;margin-top:0}.btn+.meta,.btn+.info{margin-top:14px
 .nav,.toast,.fab,.tabs3,.cushead,.dock .btn,dialog{-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}dialog::backdrop{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .nav,.toast,.fab,.tabs3{border:1px solid #ffffff40}
 }
+
+/* One look for every page: large plain shapes behind, see-through cards over them, 14px cards, 10px controls, round main buttons. Reader pages keep their print edges. */
+:root{--r:14px;--r2:10px;--glass:#ffffffc7;--edge:#1c1e1f1f}
+.app{isolation:isolate}.backdrop{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}.shelf,.today{background:none}.book.upward{touch-action:none}
+.rows,.line1,.slot,.tiles button,.six button,.shop section,.hows li,.hows .big,.loop li,.tpl,.trytext,.step,.wait,.les,.help,.taste,.goal,.feature{background:var(--glass);border-color:var(--edge);border-radius:var(--r);overflow:hidden}.goal{background:#f6ecd8d9}.loop li{overflow:visible}.loop .pic{border-radius:var(--r) var(--r) 0 0}
+.shop .pic,.loop .pic,.feature>span{border-color:var(--edge)}
+.tiles button[aria-pressed=true],.six button[aria-pressed=true]{border-color:var(--act)}
+.rows{border:1px solid var(--edge);padding:0 14px}.rows>:is(:last-child,.word,.faq,div){border-top:0}.rows>:is(.word,.faq,dl>div,div){border-bottom:1px solid var(--line)}.rows>:last-child{border-bottom:0!important}.head+.rows{margin-top:0}
+.tiles :is(.pic,.art),.word .pic,.who .pic,.help .pic,.hows .pic{border-radius:var(--r2)}
+.note,.info,.made,.upnext,dialog:not(.sheet){border-radius:var(--r)}.info{border-color:#8a6d0066}.many .big[style]{border-radius:var(--r);overflow:hidden}
+.btn{border-radius:28px;justify-content:center;text-align:center}.btn.two{background:var(--glass)}.rows .btn{margin-bottom:14px}.dock.mid .btn,.dock .btn.pill{width:100%}
+input:not([type=range],[type=checkbox],[type=file]),textarea,.mini,.pick button,.two2 button,.chips button,.eg button,.days button,.step button,.code,.made code,.hows code,.add,.help img{border-radius:var(--r2)}input[type=time]{border-radius:var(--r2)}.tag{border-radius:7px}
+.mini:not(.red,.danger),.chips button:not([aria-pressed=true]),.eg button,.pick button,.two2 button:not(.red),.days button:not([aria-pressed=true]),.add{background:var(--glass)}.mini:not(.red,.danger),.chips button:not([aria-pressed=true]){box-shadow:inset 0 0 0 1px var(--edge)}
+.chips.round button,.sub{border-radius:22px}.ask input{border-radius:var(--r2) 0 0 var(--r2)!important}.ask button{border-radius:0 var(--r2) var(--r2) 0}input[type=checkbox]{accent-color:var(--act)}
+.cv,.mini-page,.face,.pic1 :is(.pic,.art),.minis :is(.pic,.art),.pic.framed,.thumb{border-radius:8px;overflow:hidden}.pic1 :is(.pic,.art),.minis :is(.pic,.art),.word .pic,.pic.framed,.face{border-color:var(--edge)}.reader .cv{border-radius:4px}
+.cushead{background:#ffffffd9}.cushead h1{font-size:26px;line-height:48px;margin:0 0 10px 62px}.cushead{padding-top:20px}
+.head{align-items:center}.bar>.mini,.head>.mini{white-space:nowrap;flex:none}
+.btn.keep{box-shadow:0 8px 24px #0003}.btn.keep:disabled{background:#f5f6f8}
+.up{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;line-height:1.3}.up>:first-child{flex:1}.up :is(b,small,.eye){display:block}.up b{margin:2px 0;overflow-wrap:anywhere}.up small{color:var(--mute);font-size:14px}.up.off>:first-child{opacity:.5}.up .mini{flex:none}
+.ask.first{margin-top:18px}.pad>.rows,.pick+.rows{margin-top:10px}.lab+.rows{margin-top:0}.rows+.btn.wide{margin-top:18px}.rows .req:last-child{border-bottom:0}
+/* switches, and a small response to every tap */
+.check1 input{appearance:none;flex:none;width:50px;height:30px;border-radius:15px;background:#8a8d98;position:relative;cursor:pointer;transition:background .18s}.check1 input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .18s}.check1 input:checked{background:var(--act)}.check1 input:checked::after{transform:translateX(20px)}
+.btn,.line1,.tiles button,.mini,.sub,.pick button{transition:transform .12s}:is(.btn,.line1,.tiles button,.mini,.sub,.pick button):active:not(:disabled){transform:scale(.97)}
+/* drawn icons */
+.gly{flex:none;width:44px;height:44px;display:block}.gly svg{width:100%;height:100%}.line1>span:not([aria-hidden]),.line1>.gly+span{flex:1}.line1{gap:12px}
+.tiles.gl button{padding:14px 12px 8px}.tiles.gl .gly{width:56px;height:56px}.tiles.gl b{padding:10px 0 4px}.hows .gly,.word .gly{width:52px;height:52px}.word{grid-template-columns:52px 1fr}.who .gly{width:48px;height:48px}
+.more{margin-top:8px}.more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:#1d4ed8}
+.todo{background:var(--glass);border:1px solid var(--edge);border-radius:var(--r);padding:0 14px}.todo li:first-child{border-top:0}.todo li:last-child{border-bottom:0}.tick{border-radius:50%}
+.tiles.gl .own span{height:56px;width:56px;place-items:center start;padding-left:14px}

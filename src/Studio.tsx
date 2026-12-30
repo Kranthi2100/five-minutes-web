@@ -4,23 +4,24 @@ import type { Magazine, Settings } from './api.ts';
 import { useTokens } from './Writer.tsx';
 import { Art, Btn, Fab, fontFor, go, longDay, plural, sampleLook, TEMPLATES, useLib, vars } from './parts.tsx';
 import { upcoming } from './Plan.tsx';
-import { Pic } from './pics.tsx';
+import { Glyph } from './glyphs.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
 import { Face } from './Subscribe.tsx';
 import { schedule } from './Topics.tsx';
 
 /** Your magazines, and what they share. Each magazine's own settings are on its own screen. */
 export function Studio() {
-  const { lib } = useLib(), { list, seen } = useTokens(), on = lib.magazines.filter(x => x.active), off = lib.magazines.filter(x => !x.active), next = upcoming(lib).find(x => x.status !== 'skipped');
+  const { lib } = useLib(), { list, seen } = useTokens(), on = lib.magazines.filter(x => x.active), off = lib.magazines.filter(x => !x.active), next = upcoming(lib).find(x => x.status !== 'skipped'), waiting = lib.requests.filter(r => !r.done).length;
   const row = (m: Magazine) => <button key={m.id} className="set pic1" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Face m={m} /><span><b>{m.name}</b><small>{m.active ? schedule(m) : 'Subscribe again at any time'}</small></span><span aria-hidden="true">→</span></button>;
   return <div className="view studio"><div className="bar"><h1>Studio</h1><button className="link" onClick={() => go('guide')}>Guide</button></div>
     <div className="head"><h2>My magazines</h2></div>{on.length ? <div className="rows">{on.map(row)}</div> : <p>You have no magazines right now.</p>}
     <Btn two className="pill wide" onClick={() => go('add')}>+ Add a magazine</Btn>
     <div className="head"><h2>For all magazines</h2></div>
-    <button className="line1" onClick={() => go('plan')}><span><b>All upcoming issues</b><small>{next ? `${longDay(next.date)}, ${plural(next.data.lessons.length, 'lesson')}` : 'Nothing planned yet'}</small></span><span aria-hidden="true">→</span></button>
-    <button className="line1" onClick={() => go('writer')}><span><b>AI writer</b><small>{!list ? ' ' : seen ? 'Connected' : 'Not connected'}</small></span><span aria-hidden="true">→</span></button>
-    {lib.magazines.length > 1 && <button className="line1" onClick={() => go('usual')}><span><b>My usual settings</b><small>Change all your magazines at once</small></span><span aria-hidden="true">→</span></button>}
-    <button className="line1" onClick={() => go('account')}><span><b>Account</b><small>Backup, people and sign out</small></span><span aria-hidden="true">→</span></button>
+    <button className="line1" onClick={() => go('ask')}><Glyph name="ask" /><span><b>Ask your AI</b><small>{waiting ? `${plural(waiting, 'request')} waiting` : lib.goal ? `Goal: ${lib.goal.title}` : 'One lesson, a change, or a goal'}</small></span><span aria-hidden="true">→</span></button>
+    <button className="line1" onClick={() => go('plan')}><Glyph name="plan" /><span><b>All upcoming issues</b><small>{next ? `${longDay(next.date)}, ${plural(next.data.lessons.length, 'lesson')}` : 'Nothing planned yet'}</small></span><span aria-hidden="true">→</span></button>
+    <button className="line1" onClick={() => go('writer')}><Glyph name="writer" /><span><b>AI writer</b><small>{!list ? ' ' : seen ? 'Connected' : 'Not connected'}</small></span><span aria-hidden="true">→</span></button>
+    {lib.magazines.length > 1 && <button className="line1" onClick={() => go('usual')}><Glyph name="usual" /><span><b>My usual settings</b><small>Change all your magazines at once</small></span><span aria-hidden="true">→</span></button>}
+    <button className="line1" onClick={() => go('account')}><Glyph name="account" /><span><b>Account</b><small>Backup, people and sign out</small></span><span aria-hidden="true">→</span></button>
     {off.length > 0 && <><div className="head"><h2>Unsubscribed</h2></div><div className="rows">{off.map(row)}</div></>}</div>;
 }
 

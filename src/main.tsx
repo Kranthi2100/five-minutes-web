@@ -7,14 +7,14 @@ import { Account, PeoplePage } from './Account.tsx';
 import { Writer } from './Writer.tsx';
 import { Guide } from './Guide.tsx';
 import { Detail, Library as Shelf, Today } from './Issues.tsx';
-import { Customise, Templates } from './Magazines.tsx';
+import { Customise } from './Magazines.tsx';
 import { Btn, fontFor, go, home, Icon, sampleLook, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
-import { Editor, Plan } from './Plan.tsx';
-import { Pic } from './pics.tsx';
+import { Ask, Editor, Plan } from './Plan.tsx';
+import { Backdrop, Pic } from './pics.tsx';
 import { Reader } from './Reader.tsx';
 import { HowItWorks, Setup } from './Setup.tsx';
-import { Studio, Style } from './Studio.tsx';
-import { TopicEdit, Topics } from './Topics.tsx';
+import { Studio } from './Studio.tsx';
+import { Schedule, TopicEdit, Topics } from './Topics.tsx';
 import { Add, GROUPS, OneMagazine, OneSetting, Subscribe, UsualSettings } from './Subscribe.tsx';
 
 function useHash() {
@@ -71,7 +71,6 @@ function Reading({ x, lesson, onRead }: { x: Summary; lesson: number; onRead: (i
     end={{ next: next && { x: next, m: mag(next.magazine) }, feel: x.feel, feedback: x.feedback, saved: x.saved, onSave: () => act('PUT', `/issues/${x.id}/saved`, { saved: !x.saved }), onFeedback: (feel, text) => act('PUT', `/issues/${x.id}/feedback`, { feel, text }) }}
     settings={{
       name: m.name, many: lib.magazines.length > 1, changed: Object.keys(trial).length > 0, onTry: l => setTrial({ ...trial, ...l }), onDrop: () => setTrial({}), onSave: saveLook,
-      onAsk: length => act('POST', '/requests', { text: `Write a ${length} version of ${m.name} number ${x.number}, “${x.title || x.lessons[0]?.title}”`.slice(0, 500) }),
     }} />;
 }
 
@@ -91,19 +90,19 @@ function Library({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   if (!lib || !ctx) return <><div className="view"><p className="meta">Opening your library</p></div>{toast}</>;
 
   // Settings open from a cover, an issue or Studio, so Back returns to whichever it was.
-  if (view === 'coming') home.plan = `coming/${a}`; else if (view === 'studio' || view === 'plan' && !a) home.plan = 'plan';
+  if ((view === 'magazine' || view === 'coming') && !b) home.plan = `magazine/${a}`; else if (view === 'studio' || view === 'plan' && !a) home.plan = 'plan';
   if (view === 'issue') home.at = `issue/${a}`; else if (!view || NAV.some(([v]) => v === view) || view === 'magazines') home.at = view || 'today';
   const issue = lib.issues.find(x => x.id === a), row = lib.plans.find(p => p.id === a), m = a === 'newest' ? lib.magazines.at(-1) : lib.magazines.find(x => x.id === a);
-  const at = view === 'issues' ? 'library' : view === 'plan' || view === 'magazines' ? 'studio' : NAV.some(([v]) => v === view) ? view : 'today';
+  const at = view === 'issues' ? 'library' : view === 'plan' || view === 'ask' || view === 'magazines' ? 'studio' : NAV.some(([v]) => v === view) ? view : 'today';
   const screen = view === 'read' && issue ? <Reading key={hashKey(a, b)} x={issue} lesson={parseInt(b) || 0} onRead={onRead} />
     : view === 'issue' && issue ? <Detail key={a} x={issue} />
     : view === 'setup' ? <Setup step={Math.min(4, Math.max(1, parseInt(a) || 1))} /> : view === 'guide' ? <Guide />
-    : view === 'new' ? <Editor key={`new${a}`} magazine={m?.id} /> : view === 'coming' && m ? <Plan key={m.id} m={m} /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
-    : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} start={b} /> : view === 'add' ? <Add /> : view === 'subscribe' ? <Subscribe key={a} id={a} />
-    : view === 'usual' ? (group(a) ? <OneSetting key={a} g={group(a)!} /> : <UsualSettings />) : view === 'magazine' && m ? (group(b) ? <OneSetting key={a + b} g={group(b)!} m={m} /> : <OneMagazine key={a} m={m} />) : view === 'writer' || view === 'claude' ? <Writer />
+    : view === 'new' ? <Editor key={`new${a}`} magazine={m?.id} /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
+    : view === 'customise' && m ? <Customise key={m.id} m={m} /> : view === 'add' || view === 'templates' ? <Add /> : view === 'subscribe' ? <Subscribe key={a} id={a} />
+    : view === 'usual' ? (group(a) ? <OneSetting key={a} g={group(a)!} /> : <UsualSettings />) : (view === 'magazine' || view === 'coming') && m ? (b === 'schedule' ? <Schedule key={a + b} m={m} /> : group(b) ? <OneSetting key={a + b} g={group(b)!} m={m} /> : <OneMagazine key={a} m={m} />) : view === 'writer' || view === 'claude' ? <Writer />
     : view === 'account' ? <Account me={me} onSignOut={onSignOut} /> : view === 'people' && me.owner ? <PeoplePage />
     : view === 'topics' && m ? <Topics key={m.id} m={m} /> : view === 'topic' && m && (b === 'new' || m.settings.categories[Number(b)]) ? <TopicEdit key={a + b} m={m} at={b === 'new' ? -1 : Number(b)} name={plain(c)} />
-    : <>{at === 'library' ? <Shelf /> : view === 'plan' ? <Plan /> : at === 'studio' ? <Studio /> : <Today />}<Nav at={at} /></>;
+    : <>{at === 'library' ? <Shelf /> : view === 'plan' ? <Plan /> : view === 'ask' ? <Ask /> : at === 'studio' ? <Studio /> : <Today />}<Nav at={at} /></>;
   return <LibCtx value={ctx}>{screen}{toast}</LibCtx>;
 }
 const group = (g: string) => GROUPS.find(([k]) => k === g)?.[0];
@@ -118,7 +117,7 @@ function App() {
     const out = () => setMe(null); addEventListener('signed-out', out); return () => removeEventListener('signed-out', out);
   }, []);
   const signOut = () => api('DELETE', '/session').then(() => { go('today'); setMe(null); }, e => setErr(say(e)));
-  return <main className="app">{err ? <div className="view"><p role="alert">{err}</p><Btn onClick={() => location.reload()}>Try again</Btn></div> : me === undefined ? null : me === null ? <SignIn onDone={who} /> : <Library key={me.username} me={me} onSignOut={signOut} />}</main>;
+  return <main className="app"><Backdrop />{err ? <div className="view"><p role="alert">{err}</p><Btn onClick={() => location.reload()}>Try again</Btn></div> : me === undefined ? null : me === null ? <SignIn onDone={who} /> : <Library key={me.username} me={me} onSignOut={signOut} />}</main>;
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { Group, Magazine, Settings, Usual } from './api.ts';
-import { Art, Btn, Check, defaults, Fab, fontFor, go, home, LENGTHS, longDay, Pick, plural, sampleLook, TEMPLATES, TextSize, TURNS, useLib, VOICES } from './parts.tsx';
+import { Art, Btn, Check, defaults, Fab, fontFor, go, home, LENGTHS, Pick, plural, sampleLook, TEMPLATES, TextSize, TURNS, useLib, VOICES } from './parts.tsx';
 import { Pic } from './pics.tsx';
+import { Glyph, type GlyphName } from './glyphs.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
 import { DayPick, daysText, TimePick } from './Setup.tsx';
-import { upcoming } from './Plan.tsx';
+import { Upcoming } from './Plan.tsx';
 import { Style } from './Studio.tsx';
 import { schedule } from './Topics.tsx';
 
@@ -20,10 +21,10 @@ export const READY: Ready[] = [
 ];
 const styled = (t: string) => ({ template: t, font: fontFor(t), cover: sampleLook(t).cover });
 
-export const GROUPS = [['style', 'Style', 'magazine'], ['turn', 'Page turn', 'issue'], ['length', 'Lesson length', 'lesson'], ['voice', 'Voice', 'voice-tutor'], ['textSize', 'Text size', 'typewriter'], ['level', 'Level', 'plan'], ['language', 'Language', 'languages']] as const satisfies readonly (readonly [Group, string, string])[];
+export const GROUPS = [['style', 'Style'], ['turn', 'Page turn'], ['length', 'Lesson length'], ['voice', 'Voice'], ['textSize', 'Text size'], ['level', 'Level'], ['language', 'Language']] as const satisfies readonly (readonly [Group, string])[];
 const KEYS: Record<Group, (keyof Usual)[]> = { style: ['template', 'font', 'cover'], turn: ['turn'], length: ['length'], voice: ['voice'], textSize: ['textSize'], level: ['level'], language: ['language'] };
 const label = (list: readonly (readonly [string, string, ...unknown[]])[], v: string) => list.find(o => o[0] === v)?.[1] ?? v;
-const LEVELS = [['beginner', 'Beginner'], ['intermediate', 'Middle'], ['advanced', 'Advanced']] as const;
+const LEVELS = [['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']] as const;
 const valueOf = (s: Usual, g: Group) => g === 'style' ? label(TEMPLATES, s.template) : g === 'turn' ? label(TURNS, s.turn) : g === 'length' ? label(LENGTHS, s.length) : g === 'voice' ? label(VOICES, s.voice) : g === 'textSize' ? `${s.textSize} px` : g === 'level' ? label(LEVELS, s.level) : s.language;
 export const differs = (s: Usual, u: Usual, g: Group) => KEYS[g].some(k => s[k] !== u[k]);
 const changesIn = (m: Magazine, u: Usual) => GROUPS.filter(([g]) => differs(m.settings, u, g)).length;
@@ -36,13 +37,15 @@ const build = (r: Ready, usual: Usual, first: Magazine, mine: boolean, days = r.
 });
 
 export function Add() {
-  const { lib, act } = useLib(), [busy, setBusy] = useState('');
+  const { lib, act } = useLib(), [busy, setBusy] = useState(''), [naming, setNaming] = useState(false);
+  const make = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const name = String(new FormData(e.currentTarget).get('name')).trim(); if (name && await act('POST', '/magazines', { name, settings: { ...defaults, ...lib.usual } })) go('topic/newest/new'); else setNaming(false); };
   const quick = async (r: Ready) => { setBusy(r.id); await act('POST', '/magazines', { name: r.name, catalog: r.id, settings: build(r, lib.usual, lib.magazines[0]!, true) }); setBusy(''); };
   return <><div className="view editor titled"><h1>Add a magazine</h1><p className="meta">Your AI writes each one for you, on its own days.</p>
     <div className="shop">{READY.map(r => { const m = lib.magazines.find(x => x.catalog === r.id && x.active); return <section key={r.id}><button className="see" onClick={() => go(m ? `magazine/${m.id}` : `subscribe/${r.id}`)}><Pic name={r.pic} /><b>{r.name}</b><small>{r.line}</small></button>
       {m ? <button className="sub on" onClick={() => go(`magazine/${m.id}`)}>✓ Subscribed<span className="sr"> to {r.name}</span></button> : <button className="sub" disabled={!!busy} onClick={() => quick(r)}>{busy === r.id ? 'Adding' : 'Subscribe'}<span className="sr"> to {r.name}</span></button>}</section>; })}</div>
-    <button className="line1" onClick={() => go('templates')}><span><b>Make your own</b><small>Pick any topics you like</small></span><span aria-hidden="true">+</span></button></div>
-    <Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab></>;
+    <button className="line1" onClick={() => setNaming(true)}><span><b>Make your own</b><small>Pick any topics you like</small></span><span aria-hidden="true">+</span></button></div>
+    <Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab>
+    {naming && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setNaming(false)}><form onSubmit={make}><h2>Name your magazine</h2><p>Next, you add its first topic. It starts with your usual style.</p><label className="lab">Name<input type="text" name="name" required maxLength={40} autoComplete="off" placeholder="Kitchen Notes" /></label><Btn type="submit">Create</Btn><Btn two onClick={() => setNaming(false)}>Cancel</Btn></form></dialog>}</>;
 }
 
 export function Subscribe({ id }: { id: string }) {
@@ -53,8 +56,8 @@ export function Subscribe({ id }: { id: string }) {
   const join = async () => { setBusy(true); const ok = await act('POST', '/magazines', { name: r.name, catalog: r.id, settings: s }); setBusy(false); if (ok) go('add'); };
   return <><div className="view flush"><Pic name={r.pic} className="tall" /><div className="pad"><h1>{r.name}</h1><p className="meta">{r.line}</p>
     {old ? <p className="note">{old.active ? 'You are subscribed.' : 'You had this before. Your settings and issues are still here.'}</p>
-      : <><div className="rows"><Check label="Use my usual settings" note={inWords(s)} on={mine} set={setMine} /></div>
-        <button className="set" aria-expanded={open} onClick={() => setOpen(!open)}><b>Arrives</b><span>{daysText(days)}, {time}</span></button>
+      : <><div className="rows"><Check label="Use my usual settings" note={inWords(s)} on={mine} set={setMine} />
+        <button className="set" aria-expanded={open} onClick={() => setOpen(!open)}><b>Arrives</b><span>{daysText(days)}, {time}</span></button></div>
         {open && <><div className="lab">Days</div><DayPick days={days} set={setDays} /><TimePick time={time} set={setTime} zone={lib.timezone} /></>}</>}
     <button className="link mid" onClick={() => setSample(true)}>See a sample</button></div></div>
     <Fab at="l" label="Back" onClick={() => go('add')}>←</Fab>
@@ -66,30 +69,30 @@ export function Subscribe({ id }: { id: string }) {
 export function UsualSettings() {
   const { lib } = useLib(), u = lib.usual, on = lib.magazines.filter(m => m.active);
   return <><div className="view editor titled"><h1>My usual settings</h1><p className="meta">Used by all your magazines.</p>
-    <div className="rows">{GROUPS.map(([g, t, p]) => <button className="set pic1" key={g} onClick={() => go(`usual/${g}`)}><Pic name={g === 'voice' ? `voice-${u.voice}` : p} /><span><b>{t}</b><small>{valueOf(u, g)}</small></span><span aria-hidden="true">→</span></button>)}</div>
+    <div className="rows">{GROUPS.map(([g, t]) => <button className="set pic1" key={g} onClick={() => go(`usual/${g}`)}><Glyph name={g} /><span><b>{t}</b><small>{valueOf(u, g)}</small></span><span aria-hidden="true">→</span></button>)}</div>
     <div className="head"><h2>Your magazines</h2></div><div className="minis">{on.map(m => { const n = changesIn(m, u); return <button key={m.id} onClick={() => go(`magazine/${m.id}`)}><Face m={m} /><b>{m.name}</b><small className={n ? 'own' : ''}>{n ? plural(n, 'change') : 'Usual'}</small></button>; })}</div></div>
     <Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab></>;
 }
-/** A magazine's picture: its own for a ready-made one, printed artwork for the rest. */
-export const Face = ({ m }: { m: Magazine }) => { const r = READY.find(x => x.id === m.catalog); return r ? <Pic name={r.pic} /> : <Art x={{ art: parseInt(m.id.slice(0, 4), 16) % 6 }} look={m.settings} />; };
+/** A magazine's picture: printed artwork in its own colours. */
+export const Face = ({ m }: { m: Magazine }) => <Art x={{ art: parseInt(m.id.slice(0, 4), 16) % 6 }} look={m.settings} />;
 
 export function OneMagazine({ m }: { m: Magazine }) {
   const { lib, act } = useLib(), s = m.settings, u = lib.usual, n = changesIn(m, u), many = lib.magazines.length > 1, [ask, setAsk] = useState<'' | 'all' | 'stop'>(''), [busy, setBusy] = useState(false);
   const others = lib.magazines.filter(x => x !== m);
   const run = async (f: () => Promise<boolean>) => { setBusy(true); await f(); setBusy(false); setAsk(''); };
   const save = (x: object, active = m.active) => act('PUT', `/magazines/${m.id}`, { name: m.name, active, settings: { ...s, ...x } });
-  const topics = s.categories.filter(c => c.count).map(c => c.name).join(', '), next = upcoming(lib).find(x => x.magazine === m.id && x.status !== 'skipped');
-  const tiles = [['agents', 'Topics', topics || 'Choose some', `topics/${m.id}`], ['magazine', 'Style', valueOf(s, 'style'), `magazine/${m.id}/style`, 'style'], ['step-clock', 'Schedule', schedule(m), `customise/${m.id}/Schedule`], [`voice-${s.voice}`, 'Voice', valueOf(s, 'voice'), `magazine/${m.id}/voice`, 'voice']] as const;
+  const topics = s.categories.filter(c => c.count).map(c => c.name).join(', ');
+  const tiles = [['topics', 'Topics', topics || 'Choose some', `topics/${m.id}`], ['style', 'Style', valueOf(s, 'style'), `magazine/${m.id}/style`, 'style'], ['schedule', 'Schedule', schedule(m), `magazine/${m.id}/schedule`], ['voice', 'Voice', valueOf(s, 'voice'), `magazine/${m.id}/voice`, 'voice']] as const;
   const mark = (g: Group) => many && differs(s, u, g);
   return <><div className="view editor titled studio"><div className="bar top"><h1>{m.name}</h1><span className="face"><Face m={m} /></span></div>
     {!m.active && <p className="note"><b>You unsubscribed</b> Your AI no longer writes this one. Your past issues are still in the Library.</p>}
-    <div className="tiles">{tiles.map(([p, t, v, to, g]) => <button key={t} onClick={() => go(to)}><Pic name={p} /><b>{t}<small>{v}{g && mark(g) ? ' · Changed' : ''}</small></b></button>)}</div>
+    <div className="tiles gl">{tiles.map(([p, t, v, to, g]) => <button key={t} onClick={() => go(to)}><Glyph name={p} /><b>{t}<small>{v}{g && mark(g) ? ' · Changed' : ''}</small></b></button>)}</div>
     <Btn className="pill wide" onClick={() => go(`topic/${m.id}/new`)}>+ New topic</Btn>
-    {m.active && <button className="line1" onClick={() => go(`coming/${m.id}`)}><span><b>Coming next</b><small>{next ? `${longDay(next.date)}, ${plural(next.data.lessons.length, 'lesson')}` : 'Nothing planned yet'}</small></span><span aria-hidden="true">→</span></button>}
+    {m.active && <><div className="head"><h2>Coming next</h2><button className="mini" onClick={() => go(`new/${m.id}`)}>+ Plan an issue</button></div><Upcoming m={m} first={2} /></>}
     <div className="head"><h2>Reading</h2></div>
-    <div className="rows">{GROUPS.filter(([g]) => g !== 'style' && g !== 'voice').map(([g, t]) => <button className="set" key={g} onClick={() => go(`magazine/${m.id}/${g}`)}><span><b>{t}</b><small>{valueOf(s, g)}</small></span>{many && <i className={mark(g) ? 'own' : ''}>{mark(g) ? 'Changed' : 'Usual'}</i>}<span aria-hidden="true">→</span></button>)}
-      <button className="set" onClick={() => go(`customise/${m.id}/Look`)}><span><b>More options</b><small>Name, colours, cover and what each lesson includes</small></span><span aria-hidden="true">→</span></button></div>
-    {many && n > 0 && <><Btn two className="pill wide" disabled={busy} onClick={() => run(() => save(u))}>Go back to usual</Btn><Btn className="pill wide dark" disabled={busy} onClick={() => setAsk('all')}>Use these for all magazines</Btn></>}
+    <div className="rows">{GROUPS.filter(([g]) => g !== 'style' && g !== 'voice').map(([g, t]) => <button className="set" key={g} onClick={() => go(`magazine/${m.id}/${g}`)}><Glyph name={g} /><span><b>{t}</b><small>{valueOf(s, g)}</small></span>{mark(g) && <i className="own">Changed</i>}<span aria-hidden="true">→</span></button>)}
+      <button className="set" onClick={() => go(`customise/${m.id}`)}><Glyph name="usual" /><span><b>More options</b><small>Name, cover and what lessons include</small></span><span aria-hidden="true">→</span></button></div>
+    {many && n > 0 && <><div className="two2"><button disabled={busy} onClick={() => setAsk('all')}>Use for all magazines</button><button disabled={busy} onClick={() => run(() => save(u))}>Back to usual</button></div></>}
     {m.active ? <button className="link mid" onClick={() => setAsk('stop')}>Unsubscribe</button> : <Btn className="pill wide" disabled={busy} onClick={() => run(() => save({}, true))}>Subscribe again</Btn>}</div>
     <Fab at="l" label="Back" onClick={() => go(home.at)}>←</Fab>
     {ask && <dialog ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setAsk('')}>{ask === 'all' ? <><h2>Use these for all magazines?</h2><p>{plural(others.length, 'other magazine')} will change to {inWords(s)}, and to the same page turn, text size, level and language. Topics and days stay as they are.</p>
@@ -112,7 +115,7 @@ export function OneSetting({ g, m }: { g: Group; m?: Magazine }) {
   return <><div className="view editor titled"><h1>{title}</h1><p className="meta">{m ? `Only for ${m.name}.` : 'For all your magazines.'}</p>
     {g === 'turn' && <Pick label="How pages move" cols={2} value={s.turn} options={TURNS} onPick={turn => set({ turn })} />}
     {g === 'length' && <Pick label="How much to read" hint="Issues you already have stay the same." cols={1} value={s.length} options={[['bites', <span className="opt"><b>Bites</b><small>All on one page</small></span>], ['short', <span className="opt"><b>Short</b><small>About 2 min each</small></span>], ['long', <span className="opt"><b>Long</b><small>A full read, several pages</small></span>]]} onPick={length => set({ length })} />}
-    {g === 'voice' && <Pick label="How your AI explains things" cols={1} value={s.voice} options={VOICES.map(([v, t, eg]) => [v, <span className="opt who"><Pic name={`voice-${v}`} /><span><b>{t}</b><small>“{eg}”</small></span></span>] as const)} onPick={voice => set({ voice })} />}
+    {g === 'voice' && <Pick label="How your AI explains things" cols={1} value={s.voice} options={VOICES.map(([v, t, eg]) => [v, <span className="opt who"><Glyph name={v as GlyphName} /><span><b>{t}</b><small>“{eg}”</small></span></span>] as const)} onPick={voice => set({ voice })} />}
     {g === 'textSize' && <><TextSize value={s.textSize} set={textSize => set({ textSize })} /><p className="trytext" style={{ fontSize: s.textSize }}>Treat context like a desk rather than an attic. Each new step starts with only the facts that still matter.</p></>}
     {g === 'level' && <Pick label="How much you already know" cols={1} value={s.level} options={LEVELS} onPick={level => set({ level })} />}
     {g === 'language' && <Pick label="Lessons are written in" cols={1} value={s.language} options={['English', 'Spanish', 'French', 'German'].map(l => [l, l] as const)} onPick={language => set({ language })} />}

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { Issue, Lesson, Look, Magazine, Settings, Summary } from './api.ts';
-import { blockClass, blockTag, find, paginate, type Block, type Page, type Size } from './fit.ts';
-import { Answer, Art, Btn, Cover, go, LENGTHS, Pick, readHash, TEMPLATES, TextSize, titleOf, TURNS, vars } from './parts.tsx';
+import { blockClass, blockTag, find, paginate, type Block, type Size } from './fit.ts';
+import { Answer, Art, Btn, Cover, go, Pick, readHash, TEMPLATES, TextSize, titleOf, TURNS, vars } from './parts.tsx';
 import { Pic } from './pics.tsx';
 
 const Paras = ({ text }: { text: string }) => <>{text.split(/\n{2,}/).map((t, i) => <p key={i}>{t}</p>)}</>;
@@ -33,14 +33,12 @@ function End({ x, next, feel, feedback, saved, onSave, onFeedback, onClose }: En
     <div className="pair"><Btn two aria-pressed={saved} onClick={onSave}>{saved ? 'Saved ✓' : 'Save issue'}</Btn><Btn two onClick={onClose}>Close</Btn></div></div>;
 }
 
-function Sheet({ x, look, name, many, changed, onTry, onDrop, onSave, onAsk, onClose }: { x: Issue; look: Settings; name: string; many: boolean; changed: boolean; onTry: (l: Look) => void; onDrop: () => void; onSave: (all: boolean) => Promise<boolean>; onAsk: (length: string) => void; onClose: () => void }) {
-  const box = useRef<HTMLDialogElement>(null), [want, setWant] = useState(x.length), [all, setAll] = useState(false), [busy, setBusy] = useState(false);
+function Sheet({ look, name, many, changed, onTry, onDrop, onSave, onClose }: { look: Settings; name: string; many: boolean; changed: boolean; onTry: (l: Look) => void; onDrop: () => void; onSave: (all: boolean) => Promise<boolean>; onClose: () => void }) {
+  const box = useRef<HTMLDialogElement>(null), [all, setAll] = useState(false), [busy, setBusy] = useState(false);
   useEffect(() => { box.current?.showModal(); }, []);
   return <dialog className="sheet" ref={box} onClose={() => { onDrop(); onClose(); }} onClick={e => { if (e.target === box.current) box.current?.close(); }}><div>
     <div className="bar"><h2>Reading settings</h2><button className="x" aria-label="Close" onClick={() => box.current?.close()}>✕</button></div>
     {many && <Pick label="Use this for" cols={2} value={all ? 1 : 0} options={[[0, `Only ${name}`], [1, 'All my magazines']]} onPick={v => setAll(v === 1)} />}
-    <Pick label="Length" value={want} options={LENGTHS} onPick={setWant} />
-    {want !== x.length && <p className="meta">A different length has to be written again. <button className="link in" onClick={() => { onAsk(want); box.current?.close(); }}>Ask your AI for a {want} version</button></p>}
     <Pick label="Page turn" value={look.turn} options={TURNS} onPick={turn => onTry({ turn })} />
     <TextSize value={look.textSize} set={textSize => onTry({ textSize })} />
     <Pick label="Style" value={look.template} options={TEMPLATES} onPick={template => onTry({ template })} />
@@ -50,16 +48,20 @@ function Sheet({ x, look, name, many, changed, onTry, onDrop, onSave, onAsk, onC
 type Turn = { dir: 1 | -1; to: number };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const measure = (n = 0): Size => { const a = document.querySelector<HTMLElement>('.app'); return { w: a?.clientWidth ?? innerWidth, h: a?.clientHeight ?? innerHeight, n }; };
-type Props = { x: Issue; look: Settings; name: string; start?: number; onRead: (lessons: number[]) => void; onClose: () => void; end?: EndProps; settings?: Omit<Parameters<typeof Sheet>[0], 'x' | 'look' | 'onClose'>; sample?: ReactNode };
+type Props = { x: Issue; look: Settings; name: string; start?: number; onRead: (lessons: number[]) => void; onClose: () => void; end?: EndProps; settings?: Omit<Parameters<typeof Sheet>[0], 'look' | 'onClose'>; sample?: ReactNode };
 
 export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sample }: Props) {
   const [size, setSize] = useState(measure), [spot, setSpot] = useState({ l: start, o: 0 });
   const pages = useMemo(() => paginate(x, look, size), [x, look.split, look.template, look.font, look.textSize, size]), last = pages.length - 1, p = find(pages, spot);
   const [turning, setTurning] = useState<Turn | null>(null), [hint, setHint] = useState(false), [sheet, setSheet] = useState(false);
   const book = useRef<HTMLDivElement>(null), flap = useRef<HTMLDivElement>(null), cast = useRef<HTMLDivElement>(null), lift = useRef<HTMLDivElement>(null), under = useRef<HTMLDivElement>(null);
-  const live = useRef({ p, at: 0, turn: null as Turn | null, busy: false, dragged: false, frame: 0, mode: look.turn, drag: null as null | { x: number; y: number; t: number; id: number } }).current;
+  const live = useRef({ p, at: 0, turn: null as Turn | null, busy: false, dragged: false, frame: 0, mode: look.turn, up: false, drag: null as null | { x: number; y: number; t: number; id: number } }).current;
   live.p = p;
   if (!live.turn) live.mode = look.turn;
+
+  // Flipboard turns upwards. A page too long for the screen keeps up and down for scrolling, so it turns sideways instead.
+  const [up, setUp] = useState(false);
+  useLayoutEffect(() => { if (turning) return; const s = under.current?.querySelector('.scr'); live.up = look.turn === 'flipboard' && !!s && s.scrollHeight <= s.clientHeight + 2; setUp(live.up); }, [p, pages, look.turn, turning]);
 
   // Lay the pages out again when the screen turns or the fonts arrive, but never in the middle of a page turn.
   useEffect(() => {
@@ -139,7 +141,8 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
   useEffect(() => () => cancelAnimationFrame(live.frame), []);
   useEffect(() => {
     let seen = true;
-    try { seen = !!localStorage.getItem('hint5'); localStorage.setItem('hint5', '1'); } catch { /* private mode */ }
+    const key = look.turn === 'flipboard' ? 'hint5up' : 'hint5';
+    try { seen = !!localStorage.getItem(key); localStorage.setItem(key, '1'); } catch { /* private mode */ }
     if (seen) return;
     setHint(true);
     const id = setTimeout(() => setHint(false), 4000);
@@ -148,16 +151,18 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]') || (e.target as Element).closest?.('textarea,input')) return;
-      if (e.key === 'ArrowRight') turn(1); if (e.key === 'ArrowLeft') turn(-1); if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight' || live.up && e.key === 'ArrowDown') turn(1); if (e.key === 'ArrowLeft' || live.up && e.key === 'ArrowUp') turn(-1); if (e.key === 'Escape') onClose();
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [turn, onClose]);
 
+  /** How far a finger travels for a whole turn. */
+  const span = () => live.up ? book.current!.clientHeight * .6 : book.current!.clientWidth;
   const move = (e: React.PointerEvent) => {
     const d = live.drag;
     if (!d || e.pointerId !== d.id) return;
-    const mx = e.clientX - d.x, my = e.clientY - d.y;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y, [mx, my] = live.up ? [dy, dx] : [dx, dy];
     if (!live.turn) {
       if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { live.drag = null; return; }
       if (Math.abs(mx) < 9) return;
@@ -165,21 +170,21 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
       if (!begin(mx < 0 ? 1 : -1)) { live.drag = null; return; }
       book.current!.setPointerCapture(e.pointerId); setHint(false);
     }
-    const t = live.turn!, k = Math.min(1, Math.max(0, -mx * t.dir / book.current!.clientWidth));
+    const t = live.turn!, k = Math.min(1, Math.max(0, -mx * t.dir / span()));
     fold(t.dir > 0 ? k : 1 - k);
   };
-  const up = (e: React.PointerEvent) => {
+  const release = (e: React.PointerEvent) => {
     const d = live.drag, t = live.turn;
     if (!d || e.pointerId !== d.id) return;
     live.drag = null;
     if (!t || live.busy) return;
-    const k = t.dir > 0 ? live.at : 1 - live.at, speed = k * book.current!.clientWidth / Math.max(1, e.timeStamp - d.t);
+    const k = t.dir > 0 ? live.at : 1 - live.at, speed = k * span() / Math.max(1, e.timeStamp - d.t);
     settle(e.type === 'pointerup' && (k > .3 || (k > .06 && speed > .45)));
   };
 
   const page = (n: number) => {
     const g = pages[n]!, l = x.lessons[g.l]!;
-    if (g.k === 'end') return end ? <End x={x} {...end} onClose={onClose} /> : <div className="scr k-end"><Pic name="read" /><h1>That’s the sample</h1><p>Tap the left side to look back through it.</p>{sample}</div>;
+    if (g.k === 'end') return end ? <End x={x} {...end} onClose={onClose} /> : <div className="scr k-end"><Pic name="read" /><h1>That’s the sample</h1><p>{up ? 'Swipe down' : 'Tap the left side'} to look back through it.</p>{sample}</div>;
     if (g.k === 'all') return <div className="scr k-all">{x.lessons.map((o, i) => <section key={i}><Art x={x} look={look} lesson={i} /><div className="txt"><p className="eye">{o.topic} · {o.minutes} min</p><h1>{o.title}</h1><Paras text={o.body} /><Extras l={o} />
       {o.sections.map((s, j) => <div key={j}><h2>{s.heading}</h2><Paras text={s.body} />{s.quote && <p className="quote">{s.quote}</p>}</div>)}{o.question && <><h2>{o.question}</h2><Answer l={o} /></>}</div></section>)}</div>;
     if (g.k === 'story') return <div className="scr k-story"><Art x={x} look={look} lesson={g.l} /><div><p className="eye">{l.topic} · {l.minutes} min</p><h1>{l.title}</h1>{g.t && <p className="lede">{g.t}</p>}</div></div>;
@@ -196,18 +201,18 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
     <div className={`rbar ${light ? 'light' : ''}`}><div className="seg" role="progressbar" aria-label="Reading progress" aria-valuemin={1} aria-valuemax={last} aria-valuenow={Math.min(p + 1, last)} aria-valuetext={g.k === 'end' ? 'Finished' : `Page ${p + 1} of ${last}`}>
       {last > 24 ? <i className="line"><b style={{ width: `${Math.min(100, (p + 1) / last * 100)}%` }} /></i> : Array.from({ length: last }, (_, j) => <i key={j} className={j <= p ? 'on' : ''} />)}</div>
       {sample ? <span className="eye">Sample</span> : settings && <button aria-label="Reading settings" onClick={() => setSheet(true)}>Aa</button>}<button aria-label="Close" onClick={onClose}>✕</button></div>
-    <div className="book" ref={book} onPointerDown={e => { live.dragged = false; if (!live.busy && !live.drag && e.isPrimary && !(e.target as Element).closest('textarea')) live.drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId }; }}
-      onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDragStart={e => e.preventDefault()}
+    <div className={`book ${up ? 'upward' : ''}`} ref={book} onPointerDown={e => { live.dragged = false; if (!live.busy && !live.drag && e.isPrimary && !(e.target as Element).closest('textarea')) live.drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId }; }}
+      onPointerMove={move} onPointerUp={release} onPointerCancel={release} onDragStart={e => e.preventDefault()}
       onClickCapture={e => { if (live.dragged) { live.dragged = false; if (e.detail) e.stopPropagation(); } }}
-      onClick={e => { if ((e.target as Element).closest('button,label,textarea')) return; const b = e.currentTarget.getBoundingClientRect(); turn(e.clientX - b.left < b.width / 3 ? -1 : 1); }}>
+      onClick={e => { if ((e.target as Element).closest('button,label,textarea')) return; const b = e.currentTarget.getBoundingClientRect(); turn((live.up ? e.clientY - b.top < b.height / 3 : e.clientX - b.left < b.width / 3) ? -1 : 1); }}>
       {shown.map(n => <div key={n} className={cls} ref={n === lifted ? lift : under} inert={turning !== null && n !== p} style={{ zIndex: n === lifted ? 2 : 0 }}>{page(n)}</div>)}
       {turning && <><div className="cast" ref={cast} />
         {live.mode === 'curl' && <div className="flap" ref={flap} inert><div className="edge" /><div className={cls}><div className="ghost">{page(lifted!)}</div><div className="sh" /></div></div>}
         {live.mode === 'flipboard' && <div className="flap" ref={flap} inert><div className={`${cls} lowhalf`}>{page(lifted!)}</div><div className={`${cls} tophalf`}>{page(turning.dir > 0 ? turning.to : p)}</div></div>}</>}
     </div>
     <div className="keysnav">{p > 0 && <button onClick={() => turn(-1)}>Previous page</button>}{p < last && <button onClick={() => turn(1)}>Next page</button>}</div>
-    {hint && <div className="hint"><span>← Back</span><span>Tap or swipe</span><span>Next →</span></div>}
-    {sheet && settings && <Sheet x={x} look={look} {...settings} onClose={() => setSheet(false)} />}
+    {hint && <div className="hint">{up ? <><span>↑ Swipe up for next</span><span>↓ Down for back</span></> : <><span>← Back</span><span>Tap or swipe</span><span>Next →</span></>}</div>}
+    {sheet && settings && <Sheet look={look} {...settings} onClose={() => setSheet(false)} />}
   </div>;
 }
 

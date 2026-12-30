@@ -27,6 +27,17 @@ export function Topics({ m }: { m: Magazine }) {
     <Fab at="l" label="Back" onClick={() => go(`magazine/${m.id}`)}>←</Fab></>;
 }
 
+/** The days and time of a whole magazine. */
+export function Schedule({ m }: { m: Magazine }) {
+  const { lib, act } = useLib(), s = m.settings, [days, setDays] = useState(s.days), [time, setTime] = useState(s.time), [busy, setBusy] = useState(false), own = s.categories.filter(c => c.count && (c.days || c.time)), back = `magazine/${m.id}`;
+  const save = async () => { setBusy(true); const ok = await act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...s, days, time } }); setBusy(false); if (ok) go(back); };
+  return <><div className="view editor titled"><h1>Schedule</h1><p className="meta">When {m.name} arrives.</p>
+    <div className="lab">Days</div><DayPick days={days} set={setDays} /><TimePick time={time} set={setTime} zone={lib.timezone} />
+    {own.length > 0 && <><div className="head"><h2>Topics with their own time</h2></div><div className="rows">{own.map(c => <button className="set" key={c.name} onClick={() => go(`topic/${m.id}/${s.categories.indexOf(c)}`)}><span><b>{c.name}</b><small>{daysText(daysOf(m, c))}, {timeOf(m, c)}</small></span><span aria-hidden="true">→</span></button>)}</div></>}
+    <Info>Your AI writes only when it runs. Set it to run every day, before your earliest time.</Info></div>
+    <Fab at="l" label="Back" onClick={() => go(back)}>←</Fab><div className="dock"><Btn disabled={busy || !days.length || !time || (days.join() === s.days.join() && time === s.time)} onClick={save}>{days.length ? 'Save' : 'Choose a day'}</Btn></div></>;
+}
+
 export function TopicEdit({ m: start, at, name: given = '' }: { m: Magazine; at: number; name?: string }) {
   const { lib, act } = useLib(), old = start.settings.categories[at], [id, setId] = useState(start.id), m = lib.magazines.find(x => x.id === id) ?? start;
   const [name, setName] = useState(old?.name ?? given), [goal, setGoal] = useState(old?.goal ?? ''), [days, setDays] = useState(old ? daysOf(start, old) : start.settings.days.length ? start.settings.days : [0, 1, 2, 3, 4, 5, 6]), [time, setTime] = useState(timeOf(start, old)), [count, setCount] = useState(old?.count || 1), [busy, setBusy] = useState(false), [ask, setAsk] = useState(false);

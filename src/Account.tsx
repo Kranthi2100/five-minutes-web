@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, say, type Me } from './api.ts';
 import { when } from './Writer.tsx';
 import { Btn, Fab, go, plural, useLib } from './parts.tsx';
-import { Pic } from './pics.tsx';
+import { Glyph } from './glyphs.tsx';
 import { Info } from './Setup.tsx';
 
 type People = { people: { id: string; username: string; joinedAt: string }[]; invites: { id: string; hint: string; expiresAt: string }[] };
@@ -26,9 +26,9 @@ export function Account({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     reload(); setNote(r.added ? `${plural(r.added, 'issue')} brought back.` : 'Everything in this backup is already here.');
   });
   return <><div className="view editor titled"><h1>Account</h1><p className="meta">Signed in as {me.username}</p>
-    <div className="rows"><button className="set pic1" disabled={busy} onClick={file ? keep : make}><Pic name="issue" /><span><b>{file ? 'Save the backup file' : 'Back up my library'}</b><small>{file ? file.name : lib.backedUp ? `Last backup ${when(lib.backedUp)}` : 'You have no backup yet'}</small></span><span aria-hidden="true">{file ? '↓' : '→'}</span></button>
-      <label className="set pic1 pickfile"><Pic name="magazine" /><span><b>Bring back a backup</b><small>Adds what is missing. Nothing is replaced.</small></span><span aria-hidden="true">→</span><input type="file" accept=".json,application/json" disabled={busy} onChange={e => { bring(e.target.files?.[0]); e.target.value = ''; }} /></label>
-      {me.owner && <button className="set pic1" onClick={() => go('people')}><Pic name="languages" /><span><b>People</b><small>Invite someone to their own library</small></span><span aria-hidden="true">→</span></button>}</div>
+    <div className="rows"><button className="set pic1" disabled={busy} onClick={file ? keep : make}><Glyph name="backup" /><span><b>{file ? 'Save the backup file' : 'Back up my library'}</b><small>{file ? file.name : lib.backedUp ? `Last backup ${when(lib.backedUp)}` : 'You have no backup yet'}</small></span><span aria-hidden="true">{file ? '↓' : '→'}</span></button>
+      <label className="set pic1 pickfile"><Glyph name="restore" /><span><b>Bring back a backup</b><small>Adds what is missing. Nothing is replaced.</small></span><span aria-hidden="true">→</span><input type="file" accept=".json,application/json" disabled={busy} onChange={e => { bring(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      {me.owner && <button className="set pic1" onClick={() => go('people')}><Glyph name="people" /><span><b>People</b><small>Invite someone to their own library</small></span><span aria-hidden="true">→</span></button>}</div>
     <p role="status" className="meta">{note}</p>{err && <p role="alert" className="error">{err}</p>}
     <Info>A backup holds your magazines, issues, progress and plans. It never holds your password or your AI’s key.</Info>
     <Btn two className="pill wide" onClick={onSignOut}>Sign out</Btn></div><Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab></>;

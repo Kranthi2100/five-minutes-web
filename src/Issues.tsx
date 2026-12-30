@@ -53,7 +53,7 @@ function Wall({ list }: { list: Summary[] }) {
   const topics = useMemo(() => [...new Set(list.flatMap(x => x.lessons.map(l => l.topic)))].slice(0, 12), [list]), s = q.trim().toLowerCase();
   const found = list.filter(x => (!topic || x.lessons.some(l => l.topic === topic)) && (!s || `${x.number} ${shortDay(x.date)} ${monthName(x.date)} ${mag(x.magazine).name} ${x.title} ${x.lessons.map(l => `${l.title} ${l.topic}`).join(' ')}`.toLowerCase().includes(s)));
   const [first, ...rest] = found;
-  return <><input type="search" autoFocus aria-label="Search issues" placeholder="Search issues, magazines or topics" value={q} onChange={e => setQ(e.target.value)} />
+  return <><input type="search" aria-label="Search issues" placeholder="Search issues, magazines or topics" value={q} onChange={e => setQ(e.target.value)} />
     <div className="chips">{['', ...topics].map(t => <button key={t} aria-pressed={t === topic} onClick={() => setTopic(t)}>{t || 'All'}</button>)}</div>
     {first ? <><button className="feature" onClick={() => open(first)}><Cover x={first} m={mag(first.magazine)} /><span><span className="eye">{first.date === lib.today ? 'Today' : shortDay(first.date)} · {minutes(first)} min</span>{first.lessons.slice(0, 5).map((l, i) => <span key={i} className="line">{l.title}</span>)}<b>{first.draft ? 'Review draft' : 'Open issue'} →</b></span></button>
       <div className="grid">{rest.map(x => <button key={x.id} onClick={() => open(x)} aria-label={`Open ${titleOf(x)}`}><Cover x={x} m={mag(x.magazine)} /><span className="meta">{shortDay(x.date)} · {status(x)}</span></button>)}</div></>
@@ -65,7 +65,7 @@ export function Library() {
   const { lib } = useLib(), [f, setF] = useState<typeof FILTERS[number][0]>('all'), [search, setSearch] = useState(false);
   if (!lib.issues.length) return <div className="view"><div className="bar"><h1>Library</h1></div><Empty /></div>;
   const list = lib.issues.filter(x => f === 'saved' ? x.saved : f === 'unread' ? !isRead(x) : true);
-  return <div className={search ? 'view' : 'shelf'}><div className="bar"><h1>{search ? 'Search' : 'Library'}</h1><button className="mini" onClick={() => setSearch(!search)}>{search ? 'Close' : 'Search'}</button></div>
+  return <div className={search ? 'view' : 'shelf'}><div className="bar"><h1>{search ? 'All issues' : 'Library'}</h1><button className="mini" onClick={() => setSearch(!search)}>{search ? 'Close' : 'See all'}</button></div>
     {search ? <Wall list={lib.issues} /> : <>{list.length ? <Stand key={f} list={list} /> : <p className="none">{f === 'saved' ? 'Nothing saved yet. Open an issue and tap Save.' : 'You have read everything.'}</p>}
       <div className="chips">{FILTERS.map(([v, t]) => <button key={v} aria-pressed={v === f} onClick={() => setF(v)}>{t}</button>)}</div></>}</div>;
 }
@@ -74,7 +74,7 @@ export function Detail({ x }: { x: Summary }) {
   const { lib, mag, act } = useLib(), m = mag(x.magazine), look = lookOf(x, m), same = lib.issues.filter(i => i.magazine === x.magazine), i = same.indexOf(x), older = same[i + 1], newer = same[i - 1], box = useRef<HTMLDialogElement>(null);
   return <><div className="view flush"><div className="hero"><Art x={x} look={look} /></div><div className="pad" style={vars(look.inks)}><p className="eye">{m.name} · No. {x.number} · {shortDay(x.date)}</p><h1 className="t32">{titleOf(x)}</h1>
     {x.draft && <p className="note"><b>Draft</b> Read it through, then publish or delete it.</p>}
-    {x.lessons.map((l, j) => <button key={j} className="row" onClick={() => go(`read/${x.id}/${j}`)}><span className={`dot ${l.read ? 'read' : ''}`}>{l.read && '✓'}</span><span><b>{l.title}</b><span className="meta">{l.topic} · {l.minutes} min</span></span><span aria-hidden="true">→</span></button>)}
+    <div className="rows">{x.lessons.map((l, j) => <button key={j} className="row" onClick={() => go(`read/${x.id}/${j}`)}><span className={`dot ${l.read ? 'read' : ''}`}>{l.read && '✓'}</span><span><b>{l.title}</b><span className="meta">{l.topic} · {l.minutes} min</span></span><span aria-hidden="true">→</span></button>)}</div>
     <div className="bar">{older ? <button className="link" onClick={() => open(older)}>← No. {older.number}</button> : <span className="meta">First issue</span>}{newer ? <button className="link" onClick={() => open(newer)}>No. {newer.number} →</button> : <span className="meta">Newest issue</span>}</div>
     <button className="line1" onClick={() => go(`magazine/${m.id}`)}><span><b>Magazine settings</b><small>{m.name}</small></span><Icon name="gear" /></button>
     <button className="link red" onClick={() => box.current?.showModal()}>Delete issue</button></div></div>
