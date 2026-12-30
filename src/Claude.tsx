@@ -3,8 +3,9 @@ import { api, say, type NewToken, type Token } from './api.ts';
 import { Btn, Fab, go, longDay, Pick, useLib } from './parts.tsx';
 import { Pic } from './pics.tsx';
 import { upcoming } from './Plan.tsx';
+import { firstTime, timeOf } from './Topics.tsx';
 
-const when = (s: string) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+export const when = (s: string) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 const message = (token: string, by: string) => `You write my learning magazines in Five Minutes.
 
@@ -34,7 +35,7 @@ const clock = (s: string) => { const d = new Date(s), t = d.toLocaleTimeString('
 
 /** Three steps from no key to a working writer. */
 export function Connect({ onSeen, onMade }: { onSeen?: () => void; onMade?: () => void }) {
-  const { lib } = useLib(), time = lib.magazines.filter(m => m.active).map(m => m.settings.time).sort()[0] ?? '07:30';
+  const { lib } = useLib(), time = firstTime(lib.magazines) ?? '07:30';
   const { list, err: failed } = useTokens(5000), [made, setMade] = useState<NewToken>(), [name, setName] = useState('Claude'), [days, setDays] = useState(90), [note, setNote] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const used = made ? list?.find(t => t.id === made.id)?.lastUsedAt : null;
   useEffect(() => { if (used) onSeen?.(); }, [used]);
@@ -66,16 +67,16 @@ function Keys({ list, load }: { list: Token[]; load: () => Promise<void> }) {
     {asking === t.id ? <button className="mini danger" onClick={() => revoke(t.id)}>Confirm</button> : <button className="mini" onClick={() => setAsking(t.id)}>Stop access</button>}</div>)}{err && <p role="alert" className="error">{err}</p>}</>;
 }
 
-export function Claude({ username, onSignOut }: { username: string; onSignOut: () => void }) {
+export function Claude() {
   const { lib, mag } = useLib(), { list, seen, err, load } = useTokens(), [more, setMore] = useState(false);
   const next = upcoming(lib).find(s => s.status !== 'skipped' && s.date >= lib.today && mag(s.magazine).active);
   return <><div className="view flush"><Pic name={seen ? 'connected' : 'key'} className="wide" /><div className="pad">
-    {seen ? <><h1>Claude is connected</h1><p>{lib.goal?.paused ? 'Your goal is paused, so Claude writes nothing for now.' : next ? `Your next issue is planned for ${next.date === lib.today ? 'today' : longDay(next.date)} at ${mag(next.magazine).settings.time}.` : 'Nothing is planned yet. Choose topics and publishing days for a magazine.'}</p>
+    {seen ? <><h1>Claude is connected</h1><p>{lib.goal?.paused ? 'Your goal is paused, so Claude writes nothing for now.' : next ? `Your next issue is planned for ${next.date === lib.today ? 'today' : longDay(next.date)} at ${next.data.lessons.map(l => timeOf(mag(next.magazine), mag(next.magazine).settings.categories.find(c => c.name === l.category))).sort()[0]}.` : 'Nothing is planned yet. Choose topics and publishing days for a magazine.'}</p>
       <dl><div><dt>Last run</dt><dd>{clock(seen.lastUsedAt!)}</dd></div><div><dt>Key expires</dt><dd>{when(seen.expiresAt)}</dd></div></dl>
       <p className="info"><span aria-hidden="true">i</span><span>No issue when you expected one? Check that Claude is still set to run every day.</span></p><Btn className="pill wide" onClick={() => go('today')}>Go to Today</Btn></>
       : list && <Connect onSeen={load} onMade={load} />}
     {err && <p role="alert" className="error">{err}</p>}
     {!!list?.length && <><div className="head"><h2>Keys</h2></div><Keys list={list} load={load} /></>}
     {seen && (more ? <div className="another"><Connect onSeen={load} onMade={load} /></div> : <button className="link" onClick={() => setMore(true)}>Create another key</button>)}
-    <div className="head"><h2>Account</h2></div><p>Signed in as {username}</p><Btn two onClick={onSignOut}>Sign out</Btn></div></div><Fab at="l" label="Back to magazines" onClick={() => go('magazines')}>←</Fab></>;
+    </div></div><Fab at="l" label="Back to Studio" onClick={() => go('studio')}>←</Fab></>;
 }

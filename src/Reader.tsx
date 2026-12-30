@@ -214,7 +214,7 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
 const blank = { read: false, minutes: 2, quote: '', code: '', takeaways: [], sections: [], kind: 'lesson' as const };
 /** Shown by "See a sample" and "Try it". */
 export const sampleIssue = (length: string): Issue => ({
-  id: 'sample', magazine: '', date: '2026-01-04', number: 12, title: length === 'bites' ? 'Tuesday Bites' : '', length, draft: false, look: {}, feel: null, feedback: '', saved: false, inks: 0, art: 2,
+  id: 'sample', magazine: '', date: '2026-01-04', number: 12, title: length === 'bites' ? 'Tuesday Bites' : '', length, draft: false, look: {}, feel: null, feedback: '', saved: false, covers: [], inks: 0, art: 2,
   lessons: length === 'bites' ? [
     { ...blank, kind: 'fact', topic: 'Science', title: 'Why honey never spoils', body: 'Honey holds very little water and is quite acidic, so bacteria cannot grow in it.', question: '', answer: '' },
     { ...blank, kind: 'question', topic: 'Language', title: 'Queue', body: '', question: 'Why is “queue” said like the letter Q?', answer: 'It came through French, and English kept the spelling but only the first sound.' },

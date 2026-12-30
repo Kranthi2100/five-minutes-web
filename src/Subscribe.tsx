@@ -3,8 +3,9 @@ import type { Group, Magazine, Settings, Usual } from './api.ts';
 import { Art, Btn, Check, defaults, Fab, fontFor, go, LENGTHS, Pick, plural, sampleLook, TEMPLATES, TextSize, TURNS, useLib, VOICES } from './parts.tsx';
 import { Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
-import { DayPick, daysText, TIMES } from './Setup.tsx';
+import { DayPick, daysText, TimePick } from './Setup.tsx';
 import { Style } from './Studio.tsx';
+import { schedule } from './Topics.tsx';
 
 /** Ready-made magazines. `must` is what makes the magazine what it is, so it stays even with the usual settings. */
 type Ready = { id: string; name: string; line: string; pic: string; days: number[]; inks: number; topics: [string, string, number][]; must?: Partial<Usual>; own: Partial<Usual> };
@@ -53,10 +54,10 @@ export function Subscribe({ id }: { id: string }) {
     {old ? <p className="note">{old.active ? 'You are subscribed.' : 'You had this before. Your settings and issues are still here.'}</p>
       : <><div className="rows"><Check label="Use my usual settings" note={inWords(s)} on={mine} set={setMine} /></div>
         <button className="set" aria-expanded={open} onClick={() => setOpen(!open)}><b>Arrives</b><span>{daysText(days)}, {time}</span></button>
-        {open && <><div className="lab">Days</div><DayPick days={days} set={setDays} /><Pick label="Time" cols={4} value={time} options={TIMES} onPick={setTime} /></>}</>}
+        {open && <><div className="lab">Days</div><DayPick days={days} set={setDays} /><TimePick time={time} set={setTime} zone={lib.timezone} /></>}</>}
     <button className="link mid" onClick={() => setSample(true)}>See a sample</button></div></div>
     <Fab at="l" label="Back" onClick={() => go('add')}>←</Fab>
-    <div className="dock">{old?.active ? <Btn onClick={() => go(`magazine/${old.id}`)}>Open settings</Btn> : <Btn disabled={busy || (!old && !days.length)} onClick={join}>{old ? 'Subscribe again' : days.length ? 'Subscribe' : 'Choose a day'}</Btn>}</div>
+    <div className="dock">{old?.active ? <Btn onClick={() => go(`magazine/${old.id}`)}>Open settings</Btn> : <Btn disabled={busy || (!old && (!days.length || !time))} onClick={join}>{old ? 'Subscribe again' : days.length ? 'Subscribe' : 'Choose a day'}</Btn>}</div>
     {sample && <Reader x={{ ...sampleIssue(s.length), inks: s.inks }} look={{ ...s, split: true }} name={r.name} onRead={() => {}} onClose={() => setSample(false)} sample={<Btn className="pill" onClick={() => setSample(false)}>Close the sample</Btn>} />}</>;
 }
 
@@ -79,7 +80,7 @@ export function OneMagazine({ m }: { m: Magazine }) {
   const topics = s.categories.filter(c => c.count).map(c => c.name).join(', ');
   return <><div className="view editor titled"><div className="bar top"><h1>{m.name}</h1><span className="face"><Face m={m} /></span></div>
     {!m.active && <p className="note"><b>You unsubscribed</b> Claude no longer writes this one. Your past issues are still in the Library.</p>}
-    <div className="rows">{([['Topics', topics || 'Choose some', 'Content'], ['Arrives', `${daysText(s.days)}, ${s.time}`, 'Schedule']] as const).map(([t, v, tab]) => <button className="set" key={t} onClick={() => go(`customise/${m.id}/${tab}/m`)}><span><b>{t}</b><small>{v}</small></span><span aria-hidden="true">→</span></button>)}</div>
+    <div className="rows">{([['Topics', topics || 'Choose some', `topics/${m.id}/m`], ['Arrives', schedule(m), `customise/${m.id}/Schedule/m`]] as const).map(([t, v, to]) => <button className="set" key={t} onClick={() => go(to)}><span><b>{t}</b><small>{v}</small></span><span aria-hidden="true">→</span></button>)}</div>
     <div className="head"><h2>Look and reading</h2></div>
     <div className="rows">{GROUPS.map(([g, t]) => { const own = differs(s, u, g); return <button className="set" key={g} onClick={() => go(`magazine/${m.id}/${g}`)}><span><b>{t}</b><small>{valueOf(s, g)}</small></span>{many && <i className={own ? 'own' : ''}>{own ? 'Changed' : 'Usual'}</i>}<span aria-hidden="true">→</span></button>; })}
       <button className="set" onClick={() => go(`customise/${m.id}/Look/m`)}><span><b>More options</b><small>Name, colours, cover and what each lesson includes</small></span><span aria-hidden="true">→</span></button></div>

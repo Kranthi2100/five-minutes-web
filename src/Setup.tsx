@@ -7,7 +7,7 @@ import { sampleIssue } from './Reader.tsx';
 
 export const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']] as const;
 export const daysText = (d: number[]) => d.length === 7 ? 'Every day' : d.length === 0 ? 'No days' : d.join() === '1,2,3,4,5' ? 'Mon to Fri' : d.join() === '0,6' ? 'Weekends' : DAYS.filter(([n]) => d.includes(n)).map(([, t]) => t).join(', ');
-export const TIMES = ['07:30', '08:30', '12:30', '20:00'].map(t => [t, t] as const);
+export const TimePick = ({ time, set, zone }: { time: string; set: (t: string) => void; zone: string }) => <label className="lab">Time<small>Any time you like. {zone.replaceAll('_', ' ')}</small><input type="time" required value={time} onChange={e => set(e.target.value)} /></label>;
 export const DayPick = ({ days, set }: { days: number[]; set: (d: number[]) => void }) => <div className="days">{DAYS.map(([n, t]) => <button type="button" key={n} aria-pressed={days.includes(n)} onClick={() => set(days.includes(n) ? days.filter(d => d !== n) : [...days, n].sort())}>{t}</button>)}</div>;
 export const Info = ({ children }: { children: ReactNode }) => <p className="info"><span aria-hidden="true">i</span><span>{children}</span></p>;
 
@@ -40,7 +40,7 @@ function Topics({ s, save, busy }: { s: Settings; save: (x: Partial<Settings>) =
   const next = () => {
     if (!touched) return save({});
     const counts = shareOut(total, picked.length), old = (n: string) => s.categories.find(c => same(c.name, n));
-    save({ categories: [...picked.map((name, i) => ({ name, goal: old(name)?.goal ?? '', count: counts[i]! })), ...s.categories.filter(c => !c.count && !has(c.name))].slice(0, 12) });
+    save({ categories: [...picked.map((name, i) => ({ goal: '', ...old(name), name, count: counts[i]! })), ...s.categories.filter(c => !c.count && !has(c.name))].slice(0, 12) });
   };
   return <><h1>What do you want to learn?</h1><p>Each topic becomes a section of your magazine.</p>
     <div className="tiles">{TOPICS.map(([t, p]) => <button key={t} aria-pressed={has(t)} onClick={() => flip(t)}><Pic name={p} /><b>{t}</b></button>)}
@@ -70,9 +70,9 @@ function LookStep({ s, m, save, busy }: { s: Settings; m: Magazine; save: (x: Pa
 function When({ s, save, busy, zone }: { s: Settings; save: (x: Partial<Settings>) => void; busy: boolean; zone: string }) {
   const [days, setDays] = useState(s.days), [time, setTime] = useState(s.time);
   return <><h1>When should it arrive?</h1><div className="lab">Days</div><DayPick days={days} set={setDays} />
-    <Pick label="Time" note={zone.replaceAll('_', ' ')} cols={4} value={time} options={TIMES} onPick={setTime} />
+    <TimePick time={time} set={setTime} zone={zone} /><p className="meta">Each topic can have its own days and time later, in Studio.</p>
     <Info>Claude has to run before this time. The next step shows you how.</Info>
-    <div className="dock mid"><Btn disabled={busy || !days.length} onClick={() => save({ days, time })}>{days.length ? 'Next' : 'Choose a day'}</Btn></div></>;
+    <div className="dock mid"><Btn disabled={busy || !days.length || !time} onClick={() => save({ days, time })}>{days.length ? 'Next' : 'Choose a day'}</Btn></div></>;
 }
 
 export function Setup({ step }: { step: number }) {

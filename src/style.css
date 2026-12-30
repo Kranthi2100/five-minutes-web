@@ -192,3 +192,7 @@ section.big.t-night{background:#17191a;color:#f4f4f2}.big.t-night .bighead span{
 .pic1 :is(.pic,.art){flex:none;width:52px;height:52px;border:1px solid var(--ink)}.minis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.minis :is(.pic,.art){height:112px;border:1px solid var(--ink)}.minis b,.minis small{display:block;font-size:14px;line-height:1.25;margin-top:5px;overflow-wrap:anywhere}.minis small{margin-top:1px;color:var(--mute)}
 .btn.dark{background:var(--ink)}.btn.dark:hover{background:#000}.trytext{margin-top:18px;border:1px solid var(--line);padding:16px;line-height:1.55}
 .btn.keep{position:sticky;bottom:max(14px,env(safe-area-inset-bottom));box-shadow:0 0 0 14px #fff}
+input[type=time]{width:100%;border:1.5px solid #8a8d98;border-radius:0;padding:11px 12px;background:#fff;font-size:18px;font-weight:600;line-height:1.4;display:block;min-height:50px;appearance:none;text-align:left}input::-webkit-date-and-time-value{text-align:left}
+.when{display:grid;grid-template-columns:56px 1fr auto;gap:8px;align-items:baseline}.when span,.slot li small{font:600 14px var(--mono);color:var(--act)}.when small{color:var(--mute);font-size:14px}.req .link{min-height:40px;font-size:15px}
+.pickfile{position:relative;cursor:pointer}.pickfile input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.pickfile:focus-within{outline:3px solid #1d4ed8;outline-offset:2px}
+label.lab small{display:block;margin-top:0}.btn+.meta,.btn+.info{margin-top:14px}

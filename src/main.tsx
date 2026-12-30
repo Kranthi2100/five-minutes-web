@@ -2,7 +2,8 @@ import '@fontsource-variable/schibsted-grotesk/index.css';
 import './style.css';
 import { StrictMode, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, ApiError, say, type Issue, type Lib, type Group, type Look, type Summary } from './api.ts';
+import { api, ApiError, say, type Issue, type Lib, type Group, type Look, type Me, type Summary } from './api.ts';
+import { Account, PeoplePage } from './Account.tsx';
 import { Claude } from './Claude.tsx';
 import { Guide } from './Guide.tsx';
 import { Detail, Library as Shelf, Today } from './Issues.tsx';
@@ -13,6 +14,7 @@ import { Pic } from './pics.tsx';
 import { Reader } from './Reader.tsx';
 import { HowItWorks, Setup } from './Setup.tsx';
 import { Studio, Style } from './Studio.tsx';
+import { TopicEdit, Topics } from './Topics.tsx';
 import { Add, GROUPS, OneMagazine, OneSetting, Subscribe, UsualSettings } from './Subscribe.tsx';
 
 function useHash() {
@@ -23,15 +25,22 @@ function useHash() {
 const NAV = [['today', 'Today'], ['library', 'Library'], ['studio', 'Studio']] as const;
 const Nav = ({ at }: { at: string }) => <nav className="nav">{NAV.map(([v, t]) => <button key={v} aria-current={at === v ? 'page' : undefined} onClick={() => go(v)}>{t}</button>)}</nav>;
 
-function SignIn({ onDone }: { onDone: (name: string) => void }) {
+function SignIn({ onDone }: { onDone: () => void }) {
+  // An invite travels after the #, so it is never sent to the server in an address or kept in its logs.
+  const [invite, setInvite] = useState(() => /^#join\/(inv_[\w-]{43})$/.exec(location.hash)?.[1] ?? '');
   const [fresh, setFresh] = useState<boolean>(), [coded, setCoded] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [page, setPage] = useState<'' | 'how' | 'form'>(''), [open, setOpen] = useState(false);
   useEffect(() => { api<{ canSignUp: boolean; needsCode: boolean }>('GET', '/setup').then(r => { setFresh(r.canSignUp); setOpen(r.canSignUp); setCoded(r.needsCode); }, e => { setErr(say(e)); setFresh(false); }); }, []);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setBusy(true); setErr('');
     const f = new FormData(e.currentTarget);
-    try { const { username } = await api<{ username: string }>('POST', fresh ? '/account' : '/session', { username: f.get('username'), password: f.get('password'), ...(fresh && coded && { code: f.get('code') }) }); if (fresh) go('setup/1'); onDone(username); } catch (x) { setErr(say(x)); setBusy(false); }
+    try { await api('POST', fresh || invite ? '/account' : '/session', { username: f.get('username'), password: f.get('password'), ...(invite ? { code: invite } : fresh && coded && { code: f.get('code') }) }); if (fresh || invite) go('setup/1'); onDone(); } catch (x) { setErr(say(x)); setBusy(false); }
   };
   if (fresh === undefined) return null;
+  if (invite && !fresh) return <div className="view flush"><Pic name="languages" className="tall" /><form className="pad" onSubmit={submit}><h1 className="t32">You are invited</h1><p>Create your own library. Only you can sign in to it, though the person who runs this server can see what is stored on it.</p>
+    <label className="lab" htmlFor="u">Username</label><input id="u" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={40} />
+    <label className="lab" htmlFor="p">Password</label><input id="p" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={200} />
+    <p className="meta">At least 12 characters. There is no reset by email, so keep it in a password manager.</p>
+    {err && <p role="alert" className="error">{err}</p>}<Btn type="submit" disabled={busy}>Create library<span aria-hidden="true">→</span></Btn><button type="button" className="link mid" onClick={() => { setErr(''); setInvite(''); setPage('form'); go('today'); }}>I already have an account</button></form></div>;
   if (page === 'how') return <HowItWorks onBack={() => setPage(open ? '' : 'form')} onNext={() => setPage('form')} next={open ? 'Set up my magazine' : 'Sign in'} />;
   if (open && !page) return <div className="view flush welcome"><Pic name="welcome" className="tall" /><div className="pad"><p className="eye">Five Minutes</p><h1>A magazine about what you want to learn</h1><p>You choose the topics. Claude writes each issue. You read it in about five minutes.</p>
     <Btn className="pill wide" onClick={() => setPage('how')}>See how it works</Btn>{!coded && <button className="link mid" onClick={() => { setFresh(false); setPage('form'); }}>Sign in</button>}</div></div>;
@@ -66,7 +75,7 @@ function Reading({ x, lesson, onRead }: { x: Summary; lesson: number; onRead: (i
     }} />;
 }
 
-function Library({ username, onSignOut }: { username: string; onSignOut: () => void }) {
+function Library({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const [view = '', a = '', b = '', c = ''] = useHash(), [lib, setLib] = useState<Lib>(), [err, setErr] = useState('');
   const load = useCallback(() => api<Lib>('GET', '/library').then(setLib, e => setErr(say(e))), []);
   useEffect(() => { load(); const f = () => { if (!document.hidden) load(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [load]);
@@ -88,21 +97,25 @@ function Library({ username, onSignOut }: { username: string; onSignOut: () => v
     : view === 'setup' ? <Setup step={Math.min(4, Math.max(1, parseInt(a) || 1))} /> : view === 'guide' ? <Guide />
     : view === 'new' ? <Editor key="new" /> : view === 'plan' && row ? <Editor key={a} row={row} /> : view === 'plan' && a === 'new' && c ? <Editor key={b + c} magazine={b} date={c} />
     : view === 'templates' ? <Templates /> : view === 'customise' && m ? <Customise key={m.id} m={m} start={b} from={c} /> : view === 'style' && m ? <Style key={m.id} s={m.settings} back={`studio/${m.id}`} onUse={async x => { if (await act('PUT', `/magazines/${m.id}`, { name: m.name, active: m.active, settings: { ...m.settings, ...x } })) go(`studio/${m.id}`); }} /> : view === 'add' ? <Add /> : view === 'subscribe' ? <Subscribe key={a} id={a} />
-    : view === 'usual' ? (group(a) ? <OneSetting key={a} g={group(a)!} /> : <UsualSettings />) : view === 'magazine' && m ? (group(b) ? <OneSetting key={a + b} g={group(b)!} m={m} /> : <OneMagazine key={a} m={m} />) : view === 'claude' ? <Claude username={username} onSignOut={onSignOut} />
+    : view === 'usual' ? (group(a) ? <OneSetting key={a} g={group(a)!} /> : <UsualSettings />) : view === 'magazine' && m ? (group(b) ? <OneSetting key={a + b} g={group(b)!} m={m} /> : <OneMagazine key={a} m={m} />) : view === 'claude' ? <Claude />
+    : view === 'account' ? <Account me={me} onSignOut={onSignOut} /> : view === 'people' && me.owner ? <PeoplePage />
+    : view === 'topics' && m ? <Topics key={m.id} m={m} from={b} /> : view === 'topic' && m && (b === 'new' || m.settings.categories[Number(b)]) ? <TopicEdit key={a + b} m={m} at={b === 'new' ? -1 : Number(b)} name={plain(c)} />
     : <>{at === 'library' ? <Shelf /> : view === 'plan' ? <Plan /> : view === 'magazines' ? <Magazines /> : at === 'studio' ? <Studio id={a} /> : <Today />}<Nav at={at} /></>;
   return <LibCtx value={ctx}>{screen}{toast}</LibCtx>;
 }
 const group = (g: string) => GROUPS.find(([k]) => k === g)?.[0];
+const plain = (s: string) => { try { return decodeURIComponent(s).slice(0, 60); } catch { return ''; } };
 const hashKey = (a: string, b: string) => `${a}/${b}`;
 
 function App() {
-  const [me, setMe] = useState<string | null>(), [err, setErr] = useState('');
+  const [me, setMe] = useState<Me | null>(), [err, setErr] = useState('');
+  const who = useCallback(() => { api<Me>('GET', '/me').then(setMe, e => { if (e instanceof ApiError && e.status === 401) setMe(null); else setErr(say(e)); }); }, []);
   useEffect(() => {
-    api<{ username: string }>('GET', '/me').then(r => setMe(r.username), e => { if (e instanceof ApiError && e.status === 401) setMe(null); else setErr(say(e)); });
+    who();
     const out = () => setMe(null); addEventListener('signed-out', out); return () => removeEventListener('signed-out', out);
   }, []);
   const signOut = () => api('DELETE', '/session').then(() => { go('today'); setMe(null); }, e => setErr(say(e)));
-  return <main className="app">{err ? <div className="view"><p role="alert">{err}</p><Btn onClick={() => location.reload()}>Try again</Btn></div> : me === undefined ? null : me === null ? <SignIn onDone={setMe} /> : <Library username={me} onSignOut={signOut} />}</main>;
+  return <main className="app">{err ? <div className="view"><p role="alert">{err}</p><Btn onClick={() => location.reload()}>Try again</Btn></div> : me === undefined ? null : me === null ? <SignIn onDone={who} /> : <Library key={me.username} me={me} onSignOut={signOut} />}</main>;
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

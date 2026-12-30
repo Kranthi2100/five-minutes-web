@@ -7,9 +7,10 @@ const WORDS = [['magazine', 'Magazine', 'a set of topics with its own look and s
 const ASKED = [
   ['How do I turn the page?', 'Tap the right side for the next page and the left side to go back, or swipe. The line at the top shows how far you are. Tap Aa to change the text size, style or page turn, for one magazine or all of them.', '', ''],
   ['Why is there no new issue today?', 'Claude writes only when it runs. Check that Claude is still set to run every day, that today is one of your publishing days, and that your key has not expired.', 'claude', 'See Claude’s last run'],
-  ['How do I ask for a topic?', 'Open Studio and type it under “Ask for a topic”. Claude answers on its next run. To get a topic in every issue, add it to a magazine instead.', 'studio', 'Open Studio'],
+  ['How do I add a topic?', 'Open Studio and tap New topic. Choose its days and any time you like. Claude writes it on its next run, and the issue appears at that time. For a single lesson, open Coming next and ask Claude once.', 'studio', 'Open Studio'],
   ['Can I have more than one magazine?', 'Yes, up to 12. Subscribe to a ready-made one or make your own. New ones start with your usual settings, and you can change any of them on its own. Each magazine is more for Claude to write, so it uses more of your Claude plan.', 'add', 'Add a magazine'],
   ['Can I stop for a while?', 'Yes. Open Studio, then Magazines, pick one and tap Unsubscribe. Nothing is deleted, and you can subscribe again whenever you like.', 'magazines', 'Open Magazines'],
+  ['Can Claude run once if my topics have different times?', 'Yes. Set Claude to run once a day, before your earliest time. It writes the whole day, and each issue waits for its own time.', '', ''],
   ['Is my token safe?', 'It lets Claude read your topics, plan, requests, feedback and lesson titles, and add issues. It cannot open your account or delete anything you have. Treat it like a password, and stop access if it gets out.', 'claude', 'Manage access'],
   ['Can I use it like an app?', INSTALL, '', ''],
 ] as const;

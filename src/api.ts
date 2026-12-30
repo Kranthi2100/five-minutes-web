@@ -2,12 +2,14 @@ export type Kind = 'lesson' | 'fact' | 'question' | 'code' | 'quote' | 'word';
 export type Head = { kind: Kind; topic: string; title: string; minutes: number; read: boolean };
 export type Lesson = Head & { body: string; quote: string; code: string; question: string; answer: string; takeaways: string[]; sections: { heading: string; body: string; quote: string }[] };
 export type Look = { template?: string; turn?: string; textSize?: number };
-export type Summary = { id: string; magazine: string; date: string; number: number; title: string; length: string; draft: boolean; look: Look; feel: string | null; feedback: string; saved: boolean; inks: number; art: number; lessons: Head[] };
+export type Summary = { id: string; magazine: string; date: string; number: number; title: string; length: string; draft: boolean; look: Look; feel: string | null; feedback: string; saved: boolean; inks: number; art: number; covers: string[]; lessons: Head[] };
 export type Issue = Omit<Summary, 'lessons'> & { lessons: Lesson[] };
+export type Topic = { name: string; goal: string; count: number; days?: number[]; time?: string };
+export type Me = { username: string; owner: boolean };
 export type Settings = {
   template: string; inks: number; artStyle: string; font: string; cover: string; coverLines: boolean; largeNumber: boolean;
   length: string; split: boolean; turn: string; textSize: number;
-  categories: { name: string; goal: string; count: number }[]; voice: string; layout: string; quotes: boolean; code: boolean; takeaways: boolean; check: boolean; level: string; notes: string;
+  categories: Topic[]; voice: string; layout: string; quotes: boolean; code: boolean; takeaways: boolean; check: boolean; level: string; notes: string;
   days: number[]; time: string; recap: boolean; review: boolean; language: string;
 };
 export type Group = 'style' | 'turn' | 'length' | 'voice' | 'textSize' | 'level' | 'language';
@@ -17,7 +19,7 @@ export type Magazine = { id: string; name: string; active: boolean; catalog: str
 export type PlanLesson = { title: string; category: string; voice?: string; layout?: string; notes: string };
 export type Plan = { id: string; magazine: string; date: string; status: 'planned' | 'skipped'; byOwner: boolean; data: { lessons: PlanLesson[]; length?: string; template?: string } };
 export type Goal = { title: string; start: string; days: number; paused: boolean };
-export type Lib = { timezone: string; goal: Goal | null; today: string; usual: Usual; magazines: Magazine[]; issues: Summary[]; plans: Plan[]; requests: { id: string; text: string; reply: string | null; done: boolean }[] };
+export type Lib = { timezone: string; goal: Goal | null; today: string; backedUp: string | null; usual: Usual; arriving: { id: string; magazine: string; date: string; title: string; arrives: string; covers: string[] }[]; magazines: Magazine[]; issues: Summary[]; plans: Plan[]; requests: { id: string; text: string; reply: string | null; done: boolean }[] };
 export type Token = { id: string; name: string; hint: string; createdAt: string; expiresAt: string; lastUsedAt: string | null };
 export type NewToken = { id: string; name: string; token: string; expiresAt: string };
 

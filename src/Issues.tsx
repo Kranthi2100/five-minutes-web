@@ -5,7 +5,7 @@ import { Art, Btn, Cover, Fab, go, isRead, lookOf, minutes, monthName, plural, r
 import { Install } from './Install.tsx';
 import { Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
-import { daysText } from './Setup.tsx';
+import { schedule, daysOf } from './Topics.tsx';
 
 const SAMPLE = sampleIssue('short');
 const Empty = () => <div className="empty"><Pic name="issue" className="framed" /><h2>No issues yet</h2><p>Every issue Claude writes is kept here, so you can read it again or search it.</p><Btn onClick={() => go('today')}>See what’s left to set up</Btn></div>;
@@ -15,9 +15,9 @@ function Start() {
   const { lib, reload } = useLib(), { list, seen, err } = useTokens(15000), [sample, setSample] = useState(false);
   // Shows the first issue as soon as it lands, without leaving the screen.
   useEffect(() => { reload(); const t = setInterval(() => { if (!document.hidden) reload(); }, 15000); return () => clearInterval(t); }, [reload]);
-  const m = lib.magazines.find(x => x.active && x.settings.categories.some(c => c.count) && x.settings.days.length) ?? lib.magazines.find(x => x.active) ?? lib.magazines[0]!, s = m.settings, look = sampleLook('poster');
-  const topics = s.categories.some(c => c.count), days = m.active && !!s.days.length, left = [topics, days, !!seen].filter(x => !x).length;
-  const rows = [[topics, 'Topics chosen', 'Choose your topics', 'Choose', 'setup/1'], [days, `Schedule set, ${daysText(s.days)} at ${s.time}`, m.active ? 'Set a schedule' : 'Subscribe to a magazine', m.active ? 'Set' : 'Choose', m.active ? 'setup/3' : 'magazines'], [!!seen, 'Claude is connected', list?.length ? 'Waiting for Claude’s first run' : 'Connect Claude', list?.length ? 'Check' : 'Connect', 'claude']] as const;
+  const m = lib.magazines.find(x => x.active && x.settings.categories.some(c => c.count && daysOf(x, c).length)) ?? lib.magazines.find(x => x.active) ?? lib.magazines[0]!, s = m.settings, look = sampleLook('poster');
+  const topics = s.categories.some(c => c.count), days = m.active && (topics ? s.categories.some(c => c.count && daysOf(m, c).length) : !!s.days.length), left = [topics, days, !!seen].filter(x => !x).length;
+  const rows = [[topics, 'Topics chosen', 'Choose your topics', 'Choose', 'setup/1'], [days, `Schedule set. ${schedule(m)}`, m.active ? 'Set a schedule' : 'Subscribe to a magazine', m.active ? 'Set' : 'Choose', m.active ? 'setup/3' : 'magazines'], [!!seen, 'Claude is connected', list?.length ? 'Waiting for Claude’s first run' : 'Connect Claude', list?.length ? 'Check' : 'Connect', 'claude']] as const;
   const first = rows.findIndex(([ok]) => !ok);
   return <><Pic name="typewriter" className="wide" /><h1>{left ? `${['', 'One step', 'Two steps', 'Three steps'][left]} left` : 'Your first issue is on its way'}</h1>
     <p>{topics && days && !seen ? 'Connect Claude and your first issue appears here after it runs.' : left ? 'Finish these and Claude can write your first issue.' : 'It appears here after Claude’s next run on a publishing day.'}</p>
