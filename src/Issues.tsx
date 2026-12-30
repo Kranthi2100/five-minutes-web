@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Summary } from './api.ts';
 import { useTokens } from './Writer.tsx';
-import { Art, Btn, Cover, Fab, go, Icon, isRead, lookOf, minutes, monthName, plural, readHash, readLabel, shortDay, status, titleOf, sampleLook, useLib, vars } from './parts.tsx';
+import { addDays, Art, Btn, Cover, Fab, go, home, Icon, isRead, longDay, lookOf, minutes, monthName, plural, readHash, readLabel, shortDay, status, stripDay, titleOf, sampleLook, useLib, vars } from './parts.tsx';
 import { Install } from './Install.tsx';
 import { Pic } from './pics.tsx';
 import { Reader, sampleIssue } from './Reader.tsx';
@@ -46,46 +46,70 @@ function Nudge() {
 }
 const open = (x: Summary) => go(`issue/${x.id}`);
 
-/** Today is the cover itself. Several issues on one day sit side by side. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), smooth = () => calm.matches ? 'auto' as const : 'smooth' as const;
+/** Where the reader left Today, so closing an issue does not lose the place. */
+const kept = { top: 0, left: 0, more: 0 };
+
+/** The newest day: one big cover for each issue. Swipe, or use the arrows. */
+function Hero({ day }: { day: Summary[] }) {
+  const { lib, mag } = useLib(), [at, setAt] = useState(0), rail = useRef<HTMLDivElement>(null), many = day.length > 1, date = day[0]!.date, soon = lib.arriving.find(a => a.date === lib.today);
+  const step = () => { const [a, b] = [...rail.current!.children] as HTMLElement[]; return b ? b.offsetLeft - a!.offsetLeft : 1; };
+  const move = (n: number) => rail.current!.scrollTo({ left: n * step(), behavior: smooth() });
+  useLayoutEffect(() => { rail.current!.scrollLeft = kept.left; }, []);
+  return <section className="day first" data-date={date}><div className="dayhead"><h2>{dayName(date, lib.today)}</h2>{many && <><span>{at + 1} of {day.length}</span><button aria-label="Previous issue" disabled={!at} onClick={() => move(at - 1)}>←</button><button aria-label="Next issue" disabled={at >= day.length - 1} onClick={() => move(at + 1)}>→</button></>}</div>
+    {date !== lib.today && <p className="meta">{soon ? `Today’s issue opens at ${new Date(soon.arrives).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: lib.timezone })}.` : 'No new issue yet today.'}</p>}
+    <div className={`covers ${many ? 'many' : ''}`} ref={rail} onScroll={e => { const r = e.currentTarget; kept.left = r.scrollLeft; setAt(Math.min(day.length - 1, r.scrollLeft + r.clientWidth >= r.scrollWidth - 4 ? day.length - 1 : Math.round(r.scrollLeft / step()))); }}>{day.map(x => { const m = mag(x.magazine), look = lookOf(x, m); return <section key={x.id} className={`big t-${look.template} f-${look.font}`} style={vars(look.inks)}>
+      <div className="bighead"><b>{m.name}</b><span>No. {x.number}<button className="gear" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Icon name="gear" /></button></span></div><button className="bigart" tabIndex={-1} aria-hidden="true" onClick={() => go(readHash(x))}><Art x={x} look={look} /></button>
+      <div className="bigfoot"><h1>{titleOf(x)}</h1><button className="link" onClick={() => open(x)}>{plural(x.lessons.length, 'lesson')}, {minutes(x)} min</button><Btn className="pill wide" onClick={() => go(readHash(x))}>{isRead(x) ? 'Read again' : x.lessons.some(o => o.read) ? 'Continue' : 'Read'}</Btn></div></section>; })}</div></section>;
+}
+const dayName = (d: string, today: string) => d === today ? 'Today' : d === addDays(today, -1) ? 'Yesterday' : longDay(d);
+
+/** A small cover with its date and whether it was read. */
+const Tile = ({ x, to, date }: { x: Summary; to: string; date?: boolean }) => { const { mag } = useLib(); return <button className={`tile ${isRead(x) ? 'done' : ''}`} onClick={() => go(to)} aria-label={`${titleOf(x)}, ${mag(x.magazine).name}, ${status(x)}`}><Cover x={x} m={mag(x.magazine)} /><small>{date && `${shortDay(x.date)} · `}{isRead(x) ? '✓ Read' : x.draft || x.lessons.some(l => l.read) ? status(x) : `${minutes(x)} min`}</small></button>; };
+
+const DAYS = 10;
+/** Today first, then every earlier day below it. The strip on top shows where you are and jumps to a day. */
 export function Today() {
-  const { lib, mag, pen } = useLib(), out = lib.issues.filter(x => !x.draft), drafts = lib.issues.filter(x => x.draft), day = out.filter(x => x.date === out[0]!.date), [at, setAt] = useState(0);
+  const { lib, pen } = useLib(), out = lib.issues.filter(x => !x.draft), drafts = lib.issues.filter(x => x.draft), feed = useRef<HTMLDivElement>(null), strip = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(kept.more), all = [...Map.groupBy(out, x => x.date)], days = all.slice(0, DAYS + more), [now, setNow] = useState('');
+  const spots = () => [...feed.current!.querySelectorAll<HTMLElement>('.day')];
+  const follow = () => { const f = feed.current!, list = spots(); kept.top = f.scrollTop; setNow((f.scrollTop + f.clientHeight >= f.scrollHeight - 4 && f.scrollTop > 4 ? list.at(-1) : list.findLast(s => s.offsetTop <= f.scrollTop + 130) ?? list[0])?.dataset.date ?? ''); };
+  useLayoutEffect(() => { if (feed.current) { feed.current.scrollTop = kept.top; follow(); } }, []);
+  useEffect(() => { const s = strip.current, b = s?.querySelector<HTMLElement>('[aria-current]'); if (s && b) s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: smooth() }); }, [now]);
   const review = drafts[0] && <button className="note" onClick={() => open(drafts[0]!)}><b>{plural(drafts.length, 'draft')} to review</b><span aria-hidden="true">→</span></button>;
-  if (!out.length) return <div className="view"><div className="bar"><h1>Five Minutes</h1><button className="link" onClick={() => go('guide')}>Guide</button></div>{review || <Start />}<Install /></div>;
-  const many = day.length > 1;
-  return <div className={`today ${many ? 'many' : ''}`}>{review}<Writing />{!review && !pen.busy && !pen.err && <Nudge />}{many && <p className="count"><b>{day[0]!.date === lib.today ? 'Today' : shortDay(day[0]!.date)}, {Math.min(at + 1, day.length)} of {day.length}</b><span className="dots" aria-hidden="true">{day.map((x, i) => <i key={x.id} className={i === at ? 'on' : ''} />)}</span></p>}
-    <div className="covers" onScroll={e => { const r = e.currentTarget; setAt(Math.round(r.scrollLeft / (r.firstElementChild as HTMLElement).offsetWidth)); }}>{day.map(x => { const m = mag(x.magazine), look = lookOf(x, m); return <section key={x.id} className={`big t-${look.template} f-${look.font}`} style={vars(look.inks)}>
-      <div className="bighead"><b>{m.name}</b><span>{!many && x.date !== lib.today && `${shortDay(x.date)} · `}No. {x.number}<button className="gear" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${m.id}`)}><Icon name="gear" /></button></span></div><button className="bigart" tabIndex={-1} aria-hidden="true" onClick={() => go(readHash(x))}><Art x={x} look={look} /></button>
-      <div className="bigfoot"><h1>{titleOf(x)}</h1><button className="link" onClick={() => open(x)}>{plural(x.lessons.length, 'lesson')}, {minutes(x)} min</button><Btn className="pill wide" onClick={() => go(readHash(x))}>{isRead(x) ? 'Read again' : x.lessons.some(o => o.read) ? 'Continue' : 'Read'}</Btn></div></section>; })}</div><Install /></div>;
-}
-
-function Stand({ list }: { list: Summary[] }) {
-  const { mag } = useLib(), [at, setAt] = useState(0), x = list[Math.min(at, list.length - 1)]!, near = list.slice(0, 60);
-  return <div className="stand">
-    <div className="rail" onScroll={e => { const r = e.currentTarget, w = (r.firstElementChild as HTMLElement).offsetWidth; setAt(Math.round(r.scrollLeft / w)); }}>
-      {near.map((o, i) => <button key={o.id} className={i === at ? 'on' : i < at ? 'gone' : ''} aria-label={i === at ? `Open ${titleOf(o)}` : `Show ${titleOf(o)}`} onClick={e => i === at ? open(o) : e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })}><Cover x={o} m={mag(o.magazine)} /></button>)}</div>
-    <p className="meta">{mag(x.magazine).name} · {shortDay(x.date)} · {status(x)}{x.saved && ' · Saved'}</p></div>;
-}
-
-function Wall({ list }: { list: Summary[] }) {
-  const { lib, mag } = useLib(), [q, setQ] = useState(''), [topic, setTopic] = useState('');
-  const topics = useMemo(() => [...new Set(list.flatMap(x => x.lessons.map(l => l.topic)))].slice(0, 12), [list]), s = q.trim().toLowerCase();
-  const found = list.filter(x => (!topic || x.lessons.some(l => l.topic === topic)) && (!s || `${x.number} ${shortDay(x.date)} ${monthName(x.date)} ${mag(x.magazine).name} ${x.title} ${x.lessons.map(l => `${l.title} ${l.topic}`).join(' ')}`.toLowerCase().includes(s)));
-  const [first, ...rest] = found;
-  return <><input type="search" aria-label="Search issues" placeholder="Search issues, magazines or topics" value={q} onChange={e => setQ(e.target.value)} />
-    <div className="chips">{['', ...topics].map(t => <button key={t} aria-pressed={t === topic} onClick={() => setTopic(t)}>{t || 'All'}</button>)}</div>
-    {first ? <><button className="feature" onClick={() => open(first)}><Cover x={first} m={mag(first.magazine)} /><span><span className="eye">{first.date === lib.today ? 'Today' : shortDay(first.date)} · {minutes(first)} min</span>{first.lessons.slice(0, 5).map((l, i) => <span key={i} className="line">{l.title}</span>)}<b>{first.draft ? 'Review draft' : 'Open issue'} →</b></span></button>
-      <div className="grid">{rest.map(x => <button key={x.id} onClick={() => open(x)} aria-label={`Open ${titleOf(x)}`}><Cover x={x} m={mag(x.magazine)} /><span className="meta">{shortDay(x.date)} · {status(x)}</span></button>)}</div></>
-      : <p className="none">No issues match. Try another word or topic.</p>}</>;
+  if (!days.length) return <div className="view"><div className="bar"><h1>Five Minutes</h1><button className="link" onClick={() => go('guide')}>Guide</button></div>{review || <Start />}<Install /></div>;
+  const jump = (d: string) => { const s = spots().find(x => x.dataset.date === d); if (s) feed.current!.scrollTo({ top: s === spots()[0] ? 0 : s.offsetTop - strip.current!.offsetHeight, behavior: smooth() }); };
+  return <><div className="feed" ref={feed} onScroll={follow}>
+    {days.length > 1 && <nav className="daybar" ref={strip} aria-label="Days">{days.map(([d]) => <button key={d} aria-current={d === (now || days[0]![0]) ? 'date' : undefined} onClick={() => jump(d)}>{d === lib.today ? 'Today' : d === addDays(lib.today, -1) ? 'Yesterday' : stripDay(d)}</button>)}</nav>}
+    {review}<Writing />{!review && !pen.busy && !pen.err && <Nudge />}
+    <Hero key={days[0]![0]} day={days[0]![1]} />
+    {days.slice(1).map(([d, list]) => <section className="day" key={d} data-date={d}><div className="dayhead"><h2>{dayName(d, lib.today)}</h2><span>{plural(list.length, 'issue')}</span></div><div className="row3">{list.map(x => <Tile key={x.id} x={x} to={readHash(x)} />)}</div></section>)}
+    {all.length > days.length ? <button className="add" onClick={() => setMore(kept.more = more + DAYS)}>Show earlier days</button> : days.length > 1 && <button className="link mid" onClick={() => go('library')}>See everything in Library</button>}</div><Install /></>;
 }
 
 const FILTERS = [['all', 'All'], ['unread', 'Unread'], ['saved', 'Saved']] as const;
+/** One shelf for each magazine. Searching or filtering shows matching covers from all of them. */
 export function Library() {
-  const { lib } = useLib(), [f, setF] = useState<typeof FILTERS[number][0]>('all'), [search, setSearch] = useState(false);
+  const { lib, mag } = useLib(), [f, setF] = useState<typeof FILTERS[number][0]>('all'), [q, setQ] = useState(''), s = q.trim().toLowerCase();
   if (!lib.issues.length) return <div className="view"><div className="bar"><h1>Library</h1></div><Empty /></div>;
-  const list = lib.issues.filter(x => f === 'saved' ? x.saved : f === 'unread' ? !isRead(x) : true);
-  return <div className={search ? 'view' : 'shelf'}><div className="bar"><h1>{search ? 'All issues' : 'Library'}</h1><button className="mini" onClick={() => setSearch(!search)}>{search ? 'Close' : 'See all'}</button></div>
-    {search ? <Wall list={lib.issues} /> : <>{list.length ? <Stand key={f} list={list} /> : <p className="none">{f === 'saved' ? 'Nothing saved yet. Open an issue and tap Save.' : 'You have read everything.'}</p>}
-      <div className="chips">{FILTERS.map(([v, t]) => <button key={v} aria-pressed={v === f} onClick={() => setF(v)}>{t}</button>)}</div></>}</div>;
+  const list = lib.issues.filter(x => (f === 'saved' ? x.saved : f === 'unread' ? !isRead(x) : true) && (!s || `${x.number} ${shortDay(x.date)} ${monthName(x.date)} ${mag(x.magazine).name} ${x.title} ${x.lessons.map(l => `${l.title} ${l.topic}`).join(' ')}`.toLowerCase().includes(s)));
+  const shelves = [...Map.groupBy(lib.issues, x => x.magazine)], started = lib.issues.filter(x => !x.draft && !isRead(x) && x.lessons.some(l => l.read)).slice(0, 10), plain = !s && f === 'all';
+  const wall = <div className="grid">{list.map(x => <Tile key={x.id} x={x} to={`issue/${x.id}`} date />)}</div>;
+  return <div className="view lib"><div className="bar"><h1>Library</h1><span className="meta">{plural(lib.issues.length, 'issue')}</span></div>
+    <input type="search" aria-label="Search issues" placeholder="Search titles, topics or dates" value={q} onChange={e => setQ(e.target.value)} />
+    <div className="chips">{FILTERS.map(([v, t]) => <button key={v} aria-pressed={v === f} onClick={() => setF(v)}>{t}</button>)}</div>
+    {!plain ? list.length ? wall : <p className="none">{s ? 'No issues match. Try another word.' : f === 'saved' ? 'Nothing saved yet. Open an issue and tap Save.' : 'You have read everything.'}</p>
+      : <>{started.length > 0 && <Row title="Keep reading" list={started} />}
+        {shelves.length === 1 ? wall : shelves.map(([id, l]) => <Row key={id} title={mag(id).name} list={l.slice(0, 10)} all={() => go(`library/${id}`)} n={l.length} />)}</>}</div>;
+}
+const Row = ({ title, list, all, n = 0 }: { title: string; list: Summary[]; all?: () => void; n?: number }) => <section className="day"><div className="dayhead"><h2>{title}</h2>{all && <button className="link" aria-label={`All ${title} issues`} onClick={all}>All {n} →</button>}</div><div className="row3">{list.map(x => <Tile key={x.id} x={x} to={all ? `issue/${x.id}` : readHash(x)} date />)}</div></section>;
+
+/** Every issue of one magazine, by month. */
+export function OneShelf({ id }: { id: string }) {
+  const { lib, mag } = useLib(), m = mag(id), list = lib.issues.filter(x => x.magazine === id);
+  return <><div className="view lib titled"><div className="bar top"><h1>{m.name}</h1><button className="gear" aria-label={`${m.name} settings`} onClick={() => go(`magazine/${id}`)}><Icon name="gear" /></button></div>
+    {[...Map.groupBy(list, x => monthName(x.date))].map(([month, l]) => <section key={month}><div className="dayhead"><h2>{month}</h2><span>{plural(l.length, 'issue')}</span></div><div className="grid">{l.map(x => <Tile key={x.id} x={x} to={`issue/${x.id}`} date />)}</div></section>)}
+    {!list.length && <p className="none">No issues yet.</p>}</div><Fab at="l" label="Back to Library" onClick={() => go('library')}>←</Fab></>;
 }
 
 export function Detail({ x }: { x: Summary }) {
@@ -96,8 +120,8 @@ export function Detail({ x }: { x: Summary }) {
     <div className="bar">{older ? <button className="link" onClick={() => open(older)}>← No. {older.number}</button> : <span className="meta">First issue</span>}{newer ? <button className="link" onClick={() => open(newer)}>No. {newer.number} →</button> : <span className="meta">Newest issue</span>}</div>
     <button className="line1" onClick={() => go(`magazine/${m.id}`)}><span><b>Magazine settings</b><small>{m.name}</small></span><Icon name="gear" /></button>
     <button className="link red" onClick={() => box.current?.showModal()}>Delete issue</button></div></div>
-    <Fab at="l" label="Library" onClick={() => go('library')}>←</Fab><Fab at="r w" label={x.saved ? 'Remove from saved' : 'Save issue'} aria-pressed={x.saved} onClick={() => act('PUT', `/issues/${x.id}/saved`, { saved: !x.saved })}>{x.saved ? 'Saved ✓' : 'Save'}</Fab>
+    <Fab at="l" label="Back" onClick={() => go(home.list)}>←</Fab><Fab at="r w" label={x.saved ? 'Remove from saved' : 'Save issue'} aria-pressed={x.saved} onClick={() => act('PUT', `/issues/${x.id}/saved`, { saved: !x.saved })}>{x.saved ? 'Saved ✓' : 'Save'}</Fab>
     <div className="dock">{x.draft && <Btn onClick={() => act('POST', `/issues/${x.id}/publish`)}>Publish</Btn>}<Btn two={x.draft} onClick={() => go(readHash(x))}>{x.draft ? 'Preview' : `${readLabel(x)} →`}</Btn></div>
     <dialog ref={box}><h2>Delete No. {x.number}?</h2><p>Its lessons and reading progress are removed for good.</p>
-      <Btn onClick={async () => { if (await act('DELETE', `/issues/${x.id}`)) go('library'); }}>Delete issue</Btn><Btn two onClick={() => box.current?.close()}>Keep it</Btn></dialog></>;
+      <Btn onClick={async () => { if (await act('DELETE', `/issues/${x.id}`)) go(home.list); }}>Delete issue</Btn><Btn two onClick={() => box.current?.close()}>Keep it</Btn></dialog></>;
 }

@@ -6,7 +6,7 @@ import { api, ApiError, say, type Issue, type Lib, type Group, type Look, type M
 import { Account, PeoplePage } from './Account.tsx';
 import { Writer } from './Writer.tsx';
 import { Guide } from './Guide.tsx';
-import { Detail, Library as Shelf, Today } from './Issues.tsx';
+import { Detail, Library as Shelf, OneShelf, Today } from './Issues.tsx';
 import { LookPage, OtherPage, WritingPage } from './Magazines.tsx';
 import { Btn, fontFor, go, home, Icon, sampleLook, isRead, LibCtx, lookOf, useLib } from './parts.tsx';
 import { Ask, Editor, Plan } from './Plan.tsx';
@@ -62,7 +62,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
 function Reading({ x, lesson, onRead }: { x: Summary; lesson: number; onRead: (id: string, lessons: number[]) => void }) {
   const { lib, mag, act } = useLib(), [open, setOpen] = useState<Issue>(), [err, setErr] = useState(''), m = mag(x.magazine);
   useEffect(() => { let on = true; api<Issue>('GET', `/issues/${x.id}`).then(d => { if (on) setOpen(d); }, e => { if (on) setErr(say(e)); }); return () => { on = false; }; }, [x.id]);
-  const close = useCallback(() => go('today'), []), read = useCallback((l: number[]) => onRead(x.id, l), [x.id, onRead]);
+  const close = useCallback(() => go(home.list), []), read = useCallback((l: number[]) => onRead(x.id, l), [x.id, onRead]);
   const next = lib.issues.find(i => i.id !== x.id && !i.draft && !isRead(i)), [trial, setTrial] = useState<Look>({}), look = { ...lookOf(x, m), ...trial, ...(trial.template && { font: fontFor(trial.template) }) };
   // Reading settings belong to a magazine or to all of them, so a choice made earlier for this issue alone gives way.
   const saveLook = async (all: boolean) => {
@@ -110,6 +110,7 @@ function Library({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   // Settings open from a cover, an issue or Studio, so Back returns to whichever it was.
   if ((view === 'magazine' || view === 'coming') && !b) home.plan = `magazine/${a}`; else if (view === 'studio' || view === 'plan' && !a) home.plan = 'plan';
   if (view === 'issue') home.at = `issue/${a}`; else if (!view || NAV.some(([v]) => v === view) || view === 'magazines') home.at = view || 'today';
+  if (!view || view === 'today') home.list = 'today'; else if (view === 'library') home.list = a ? `library/${a}` : 'library';
   const issue = lib.issues.find(x => x.id === a), row = lib.plans.find(p => p.id === a), m = a === 'newest' ? lib.magazines.at(-1) : lib.magazines.find(x => x.id === a);
   const at = view === 'issues' ? 'library' : view === 'plan' || view === 'ask' || view === 'magazines' ? 'studio' : NAV.some(([v]) => v === view) ? view : 'today';
   const screen = view === 'read' && issue ? <Reading key={hashKey(a, b)} x={issue} lesson={parseInt(b) || 0} onRead={onRead} />
@@ -121,7 +122,7 @@ function Library({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
     : view === 'goal' ? <GoalPage /> : view === 'ask' && lib.ai.on && (lib.ai.writer === 'app' || creditLeft(lib.ai) >= LOW) ? <Chat />
     : view === 'account' ? <Account me={me} onSignOut={onSignOut} /> : view === 'people' && me.owner ? <PeoplePage />
     : view === 'topics' && m ? <Topics key={m.id} m={m} /> : view === 'topic' && m && (b === 'new' || m.settings.categories[Number(b)]) ? <TopicEdit key={a + b} m={m} at={b === 'new' ? -1 : Number(b)} name={plain(c)} />
-    : <>{at === 'library' ? <Shelf /> : view === 'plan' ? <Plan /> : view === 'ask' ? <Ask /> : at === 'studio' ? <Studio /> : <Today />}<Nav at={at} /></>;
+    : <>{at === 'library' ? view === 'library' && m ? <OneShelf id={m.id} /> : <Shelf /> : view === 'plan' ? <Plan /> : view === 'ask' ? <Ask /> : at === 'studio' ? <Studio /> : <Today />}<Nav at={at} /></>;
   return <LibCtx value={ctx}>{screen}{toast}</LibCtx>;
 }
 const group = (g: string) => GROUPS.find(([k]) => k === g)?.[0];

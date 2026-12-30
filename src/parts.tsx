@@ -32,7 +32,7 @@ export const inks = (n: number) => INKS[n] ?? INKS[0];
 export const vars = (n: number) => { const [a, b, p] = inks(n); return { '--a': a, '--b': b, '--paper': p, '--c': n === 1 ? '#b80a0a' : '#1d4ed8' } as CSSProperties; };
 
 const day = (o: Intl.DateTimeFormatOptions) => { const f = new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' }); return (d: string) => f.format(new Date(`${d}T00:00:00Z`)); };
-export const shortDay = day({ day: 'numeric', month: 'short' }), longDay = day({ weekday: 'short', day: 'numeric', month: 'long' }), monthName = day({ month: 'long', year: 'numeric' });
+export const stripDay = day({ weekday: 'short', day: 'numeric' }), shortDay = day({ day: 'numeric', month: 'short' }), longDay = day({ weekday: 'short', day: 'numeric', month: 'long' }), monthName = day({ month: 'long', year: 'numeric' });
 export const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 export const titleOf = (x: Any) => x.title || x.lessons[0]?.title || '';
@@ -43,8 +43,8 @@ export const minutes = (x: Any) => x.length === 'bites' ? Math.ceil(x.lessons.le
 export const status = (x: Any) => x.draft ? 'Draft' : isRead(x) ? 'Read' : x.lessons.some(l => l.read) ? 'Reading' : 'Unread';
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const go = (to: string) => { location.hash = to; };
-/** Where Back goes: the main screen a settings page was opened from, and the list a planned issue was opened from. */
-export const home = { at: 'studio', plan: 'plan' };
+/** Where Back goes: the list an issue was opened from, the main screen a settings page was opened from, and the list a planned issue was opened from. */
+export const home = { list: 'today', at: 'studio', plan: 'plan' };
 export const lookOf = (x: Any, m: { settings: Settings }): Settings => ({ ...m.settings, ...x.look, ...(x.look.template && { font: fontFor(x.look.template) }), inks: x.inks });
 
 /** Artwork drawn from numbers: two inks, six compositions, four print styles, no image files. */

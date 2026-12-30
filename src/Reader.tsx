@@ -28,7 +28,7 @@ function End({ x, next, feel, feedback, saved, onSave, onFeedback, onClose }: En
     <Pick label="How was it?" value={feel ?? undefined} options={[['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard']]} onPick={f => onFeedback(f, text)} />
     {feel && (note ? <label className="lab">Note for your AI<textarea maxLength={1000} placeholder="What worked or felt off?" value={text} onChange={e => setText(e.target.value)} onBlur={() => { if (text !== feedback) onFeedback(feel, text); }} /></label>
       : <button className="link mid" onClick={() => setNote(true)}>Add a note for your AI</button>)}
-    {next ? <button className="upnext" onClick={() => go(readHash(next.x))}><Cover x={next.x} m={next.m} /><span><small>Next: {next.m.name} No. {next.x.number}</small><b>{titleOf(next.x)}</b><i>Read next</i></span></button>
+    {next ? <button className="upnext" onClick={() => go(readHash(next.x))}><Cover x={next.x} m={next.m} /><span><small>Tap or swipe on: {next.m.name} No. {next.x.number}</small><b>{titleOf(next.x)}</b><i>Read next</i></span></button>
       : <p className="meta">You are all caught up. New issues appear on Today.</p>}
     <div className="pair"><Btn two aria-pressed={saved} onClick={onSave}>{saved ? 'Saved ✓' : 'Save issue'}</Btn><Btn two onClick={onClose}>Close</Btn></div></div>;
 }
@@ -136,7 +136,9 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
     live.frame = requestAnimationFrame(step);
   }, [onRead, pages]);
 
-  const turn = useCallback((dir: 1 | -1) => { if (!live.turn && !live.busy && begin(dir)) { setHint(false); settle(true); } }, [begin, settle]);
+  /** Past the last page is the next issue. */
+  const after = end?.next && (() => go(readHash(end.next!.x))), beyond = useRef(after); beyond.current = after;
+  const turn = useCallback((dir: 1 | -1) => { if (dir > 0 && live.p === last && !live.busy && beyond.current) beyond.current(); else if (!live.turn && !live.busy && begin(dir)) { setHint(false); settle(true); } }, [begin, settle, last]);
 
   useEffect(() => () => cancelAnimationFrame(live.frame), []);
   useEffect(() => {
@@ -167,6 +169,7 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
       if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { live.drag = null; return; }
       if (Math.abs(mx) < 9) return;
       live.dragged = true;
+      if (mx < 0 && live.p === last) return;
       if (!begin(mx < 0 ? 1 : -1)) { live.drag = null; return; }
       book.current!.setPointerCapture(e.pointerId); setHint(false);
     }
@@ -177,6 +180,7 @@ export function Reader({ x, look, start = 0, onRead, onClose, end, settings, sam
     const d = live.drag, t = live.turn;
     if (!d || e.pointerId !== d.id) return;
     live.drag = null;
+    if (!t && live.p === last && e.type === 'pointerup' && (live.up ? d.y - e.clientY : d.x - e.clientX) > 60) { beyond.current?.(); return; }
     if (!t || live.busy) return;
     const k = t.dir > 0 ? live.at : 1 - live.at, speed = k * span() / Math.max(1, e.timeStamp - d.t);
     settle(e.type === 'pointerup' && (k > .3 || (k > .06 && speed > .45)));

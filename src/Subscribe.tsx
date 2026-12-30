@@ -59,7 +59,7 @@ export function Add() {
 /** Missing from this library: any of the three magazines a new one starts with. */
 const GUIDE = 'How Five Minutes works', KIT = READY.filter(r => r.starter);
 export const guideOf = (lib: Lib) => lib.issues.find(i => i.title === GUIDE);
-export const kitLeft = (lib: Lib) => !guideOf(lib) || KIT.some(r => !lib.magazines.some(m => m.catalog === r.id && m.active));
+export const kitLeft = (lib: Lib) => !guideOf(lib) || KIT.some(r => !lib.magazines.some(m => m.catalog === r.id && m.active && lib.issues.filter(i => i.magazine === m.id).length >= 3));
 export const StarterCard = () => <button className="starter" onClick={() => go('starter')}><span className="fan" aria-hidden="true">{[0, ...KIT.map(r => r.inks)].map(n => <Art key={n} x={{ art: n }} look={{ inks: n, artStyle: 'risograph' }} />)}</span><span><b>Get the 3 starter magazines</b><small>How the app works, science and good habits. Ready to read</small></span><span aria-hidden="true">→</span></button>;
 const lookFor = (r: Ready): Settings => ({ ...defaults, ...r.own, ...styled(r.own.template!), ...r.must, inks: r.inks });
 
@@ -67,10 +67,10 @@ export function Starter() {
   const { lib, act } = useLib(), [busy, setBusy] = useState(false), left = kitLeft(lib), guide = guideOf(lib), home = lib.magazines.find(m => m.active && !m.catalog) ?? lib.magazines[0]!;
   const add = async () => { setBusy(true); const ok = await act('POST', '/starter', {}); setBusy(false); if (ok) go('today'); };
   const row = (key: string, cover: ReactNode, name: string, line: string, have: boolean) => <section key={key}><span className="kcov">{cover}</span><div><h2>{name}</h2><p>{line}</p>{have && <p className="meta">✓ You have this one</p>}</div></section>;
-  return <><div className="view editor titled"><h1>Starter magazines</h1><p className="meta">Each comes with a first issue, ready to read now.</p>
+  return <><div className="view editor titled"><h1>Starter magazines</h1><p className="meta">Each comes with something to read right now.</p>
     <div className="kit">{row('guide', <Cover x={{ ...taste('good-habits', 'bites'), title: GUIDE, lessons: [], number: 1, inks: 0, art: 2 }} m={{ name: home.name, settings: defaults }} look={defaults} />, home.name, 'How the app works, in six tiny cards. Your own topics come next.', !!guide)}
       {KIT.map(r => { const look = lookFor(r); return row(r.id, <Cover x={{ ...taste(r.id, look.length), number: 1, inks: r.inks, art: r.inks }} m={{ name: r.name, settings: look }} look={look} />, r.name, `${r.line}. ${daysText(r.days)}.`, lib.magazines.some(m => m.catalog === r.id && m.active)); })}</div>
-    <Info>After the first issue, your AI writes new ones. You can stop any magazine at any time.</Info></div>
+    <Info>After these first issues, your AI writes new ones. You can stop any magazine at any time.</Info></div>
     <Fab at="l" label="Back" onClick={() => history.back()}>←</Fab>
     <div className="dock mid">{left ? <Btn disabled={busy} onClick={add}>{busy ? 'Adding' : 'Add them'}</Btn> : <Btn onClick={() => go('today')}>Open Today</Btn>}</div></>;
 }
